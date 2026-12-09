@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#14181f">
 <title>工地水印相機</title>
 <!--
-  工地水印相機 v005（115/12/10）
+  工地水印相機 v007（115/12/10）
   自用版：拍照後在左下角壓上「標誌格＋藍色工程名稱條＋五行查驗資料」，自動跳出分享選單存回相簿。
   v004：
     - 新增「參數設定」頁：案名、地上／地下樓層數、拍攝者、施工項目清單（可新增、刪除、勾選）、公司標誌。
@@ -18,6 +18,16 @@
     - 第一次開啟時，自動把 v003 存的工程名稱、拍攝人員、查驗項目、查驗結果、施工位置、標誌帶過來。
     - 修正：壓浮水印時改資料（重壓）那張照片會沒有存檔按鈕；連按「存到相簿」會重複叫出分享。
   v005：滾輪停下判定時主畫面已隱藏就不判定；分享結果沒回來時自動分享改給大按鈕，回到前景解除；照片讀取失敗時還原上一張的大按鈕。
+  v006：
+    - 施工項目改成兩層：工種 → 該工種底下固定的細項（例如 打石：露漿剔除、窗框修打）。
+      設定頁可新增／刪除工種與細項；勾選在工種這一層（今天現場有出現的工種），整列點一下就勾／取消。
+      第一次開 v006 時，把 v005 的「打石-漏漿剃除」這類項目以第一個「-」拆成工種和細項（沒有「-」的放「其他」），
+      v005 有勾的項目它的工種就勾起來；工種照第一次出現的順序，細項照原本順序（不預先放例子，避免同一件事兩種寫法重複）。
+    - 主畫面：棟別＋樓層滾輪一列；工種滾輪（只列有勾的工種）＋細項滾輪（該工種全部細項）一列。浮水印查驗項目寫「工種-細項」（工種「其他」只寫細項）。
+    - 修正：照片讀到後才處理失敗時，不再給上一張的大按鈕；分享還沒結束又按「存到相簿」會提示；
+      回到前景時若照片還沒存好，說明改回「還沒存」並顯示大按鈕。
+  v007：工作內容太長不再把整頁撐寬（滾輪內顯示「…」）；按拍照與壓浮水印前滾輪先立即停下判定；
+    從參數設定回來時位置或查驗項目被自動改掉會提示；拆「工種-內容」也認「－」「—」「–」。
   浮水印樣式、拍攝時間、自動分享流程與 v003 相同。
   單一檔案、不連外網、不定位、不上傳、不用外部套件。
 -->
@@ -34,7 +44,7 @@
     --blue: #2f6bd8;
     --ok: #15803d;
     --danger: #b91c1c;
-    --wheel-h: 50px;        /* 滾輪每一格的高度 */
+    --wheel-h: 54px;        /* 滾輪每一格的高度（v006 加大，手指好撥） */
     --wheel-n: 5;           /* 滾輪一次看到幾格（單數） */
   }
   @media (prefers-color-scheme: dark) {
@@ -100,8 +110,11 @@
   #sumPerson { font-size: 15px; color: var(--muted); }
   #summary.empty #sumName { color: var(--danger); }
 
-  /* 棟別：兩顆大勾選格 */
-  .bldg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* 棟別：兩顆大勾選格（v006：直排在樓層滾輪左邊，高度跟滾輪一樣） */
+  .bldg {
+    display: grid; grid-template-rows: 1fr 1fr; gap: 10px;
+    height: calc(var(--wheel-h) * var(--wheel-n));
+  }
   .bldg-btn {
     display: flex; align-items: center; justify-content: center; gap: 12px;
     min-height: 64px; border-radius: 16px;
@@ -125,34 +138,54 @@
 
   /* 滾輪（iOS 那種直式滾輪，用 CSS 捲動定位做，不用外部套件） */
   .wheels { display: grid; grid-template-columns: 38% 1fr; gap: 10px; }
+  .wheels.place { grid-template-columns: 36% 1fr; }
+  .wheels.check { grid-template-columns: 40% 1fr; }
+  .wheels > * { min-width: 0; }   /* v007：欄位可以比內容窄，長字不撐寬整頁 */
+  .check-empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    min-height: 160px; padding: 16px; border-radius: 16px; border: 2px dashed var(--line);
+    text-align: center; font-size: 17px; color: var(--muted);
+  }
+  .check-empty button {
+    min-height: 52px; padding: 0 20px; border-radius: 12px; border: none;
+    background: var(--blue); color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  }
   .wheel-wrap { position: relative; }
+  /* v006 修正「滾輪撥不動」：
+     捲動區就是一個固定高度、overflow-y:auto、scroll-snap 的普通捲動區；
+     拿掉 v005 的 perspective＋rotateX 立體旋轉、捲動區本身的 mask-image、-webkit-overflow-scrolling，
+     外框不用 overflow:hidden；中間框和上下淡出遮罩都 pointer-events:none，不擋手指。 */
   .wheel {
     position: relative;
     height: calc(var(--wheel-h) * var(--wheel-n));
     border-radius: 16px; border: 1px solid var(--line);
     background: var(--soft);
-    overflow: hidden;
   }
   .wheel-band {
-    position: absolute; left: 6px; right: 6px;
+    position: absolute; left: 6px; right: 6px; z-index: 0;
     top: calc(var(--wheel-h) * (var(--wheel-n) - 1) / 2);
     height: var(--wheel-h);
     border-radius: 12px; background: var(--card);
     box-shadow: 0 1px 0 var(--line), 0 0 0 2px var(--blue) inset;
     pointer-events: none;
   }
+  .wheel-fade {   /* 上下淡出：疊在捲動區上面的獨立遮罩，不碰觸控 */
+    position: absolute; inset: 0; z-index: 2; border-radius: 15px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--soft) 0, transparent 30%, transparent 70%, var(--soft) 100%);
+  }
   .wheel-list {
-    position: relative;
+    position: relative; z-index: 1;
+    display: block;
     height: 100%; margin: 0; list-style: none;
     padding: calc(var(--wheel-h) * (var(--wheel-n) - 1) / 2) 0;
-    overflow-y: scroll; overscroll-behavior: contain;
+    overflow-x: hidden; overflow-y: auto;
+    overscroll-behavior: contain;
     scroll-snap-type: y mandatory;
-    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    border-radius: 15px;
     scrollbar-width: none;
-    perspective: 600px;
     outline: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
-            mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
   }
   .wheel-list::-webkit-scrollbar { display: none; }
   .wheel-list:focus-visible { box-shadow: 0 0 0 3px var(--accent) inset; }
@@ -164,13 +197,12 @@
     font-size: 19px; font-weight: 600; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     cursor: pointer; user-select: none; -webkit-user-select: none;
-    will-change: transform, opacity;
   }
   .wheel-item .t { overflow: hidden; text-overflow: ellipsis; }
   .wheel-item .u { font-size: 14px; font-weight: 600; }
   .wheel-item.sel { color: var(--text); font-size: 22px; font-weight: 800; }
   .wheel-empty {
-    position: absolute; inset: 0; display: flex; flex-direction: column;
+    position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 10px; padding: 12px;
     text-align: center; font-size: 16px; color: var(--muted);
   }
@@ -178,8 +210,8 @@
     min-height: 48px; padding: 0 16px; border-radius: 12px; border: none;
     background: var(--blue); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
   }
-  #placePreview { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
-  #placePreview b { color: var(--text); font-size: 18px; }
+  .preview { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
+  .preview b { color: var(--text); font-size: 18px; word-break: break-all; }
 
   /* 查驗結果快速按鈕 */
   .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -235,6 +267,12 @@
   .hint { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
   .status { text-align: center; color: var(--muted); min-height: 24px; margin: 8px 0 0; font-size: 16px; }
   .status.err { color: var(--danger); font-weight: 600; }
+  /* v007：從參數設定回來、選項被自動改掉時的提示（點一下或按拍照才消失） */
+  .change-tip {
+    width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px;
+    border: 2px solid var(--accent-ink); background: var(--accent); color: var(--accent-ink);
+    font: inherit; font-size: 17px; font-weight: 700; text-align: left; cursor: pointer;
+  }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* ===== 參數設定頁 ===== */
@@ -266,25 +304,49 @@
   .unit { text-align: center; font-size: 14px; color: var(--muted); margin-top: 4px; }
   .add-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   .add-row .btn { min-height: 56px; width: auto; padding: 0 18px; font-size: 18px; border-radius: 12px; }
-  #itemList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+  /* v006：工種清單。整列點一下就勾／取消；右邊箭頭展開細項 */
+  #tradeList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
   .item-row {
-    display: grid; grid-template-columns: 1fr 56px; gap: 8px; align-items: stretch;
+    display: grid; grid-template-columns: 1fr 60px; gap: 8px; align-items: stretch;
   }
   .item-check {
-    display: flex; align-items: center; gap: 12px;
-    min-height: 58px; padding: 8px 12px;
+    display: flex; align-items: center; gap: 14px;
+    min-height: 64px; padding: 8px 14px;
     border-radius: 14px; border: 2px solid var(--line); background: transparent;
-    color: var(--text); font: inherit; font-size: 18px; font-weight: 600; text-align: left;
-    cursor: pointer; transition: background-color .15s, border-color .15s, color .15s;
+    color: var(--text); font: inherit; font-size: 20px; font-weight: 700; text-align: left;
+    cursor: pointer; transition: background-color .12s, border-color .12s, color .12s;
+    touch-action: manipulation;   /* 不等雙擊判定，點了馬上反應 */
   }
   .item-check .t { flex: 1; word-break: break-all; }
+  .item-check .n { font-size: 14px; font-weight: 600; opacity: .75; white-space: nowrap; }
   .item-row.on .item-check { background: var(--blue); border-color: var(--blue); color: #fff; }
-  .item-del {
+  .item-open, .item-del {
     border-radius: 14px; border: 2px solid var(--line); background: transparent;
-    color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font: inherit; touch-action: manipulation;
   }
+  .item-open svg { width: 24px; height: 24px; transition: transform .2s cubic-bezier(.16,1,.3,1); }
+  .item-open[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .item-del { color: var(--danger); min-height: 52px; }
   .item-del svg { width: 22px; height: 22px; }
-  .item-del:active, .item-check:active { transform: scale(.97); }
+  .item-del:active, .item-check:active, .item-open:active { transform: scale(.97); }
+  .sub-panel {
+    margin: 8px 0 4px; padding: 12px; border-radius: 14px;
+    background: var(--soft); border: 1px solid var(--line);
+  }
+  .sub-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+  .sub-row { display: grid; grid-template-columns: 1fr 52px; gap: 6px; }
+  .sub-row .sub-t {
+    display: flex; align-items: center; min-height: 52px; padding: 6px 12px;
+    border-radius: 12px; background: var(--card); border: 1px solid var(--line);
+    font-size: 18px; font-weight: 600; word-break: break-all;
+  }
+  .sub-none { color: var(--muted); font-size: 15px; margin: 0 0 10px; }
+  .trade-del {
+    margin-top: 12px; width: 100%; min-height: 52px; border-radius: 12px;
+    border: 2px solid var(--danger); background: transparent; color: var(--danger);
+    font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+  }
   #itemEmpty { color: var(--muted); font-size: 15px; margin: 12px 0 0; }
 
   /* 公司標誌 */
@@ -326,34 +388,58 @@
     <span id="sumPerson"></span>
   </button>
 
-  <section class="card" aria-labelledby="bldgTitle">
-    <p class="label" id="bldgTitle">棟別</p>
-    <div class="bldg" role="radiogroup" aria-labelledby="bldgTitle">
-      <button type="button" class="bldg-btn" role="radio" data-bldg="A" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>A棟</button>
-      <button type="button" class="bldg-btn" role="radio" data-bldg="B" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>B棟</button>
-    </div>
-  </section>
+  <button type="button" id="changeTip" class="change-tip" role="alert" hidden></button>
 
+  <!-- v006：棟別和樓層滾輪同一列 -->
   <section class="card">
-    <div class="wheels">
+    <div class="wheels place">
+      <div>
+        <p class="label" id="bldgTitle">棟別</p>
+        <div class="bldg" role="radiogroup" aria-labelledby="bldgTitle">
+          <button type="button" class="bldg-btn" role="radio" data-bldg="A" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>A棟</button>
+          <button type="button" class="bldg-btn" role="radio" data-bldg="B" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>B棟</button>
+        </div>
+      </div>
       <div class="wheel-wrap">
         <p class="label" id="floorTitle">樓層</p>
         <div class="wheel" id="floorWheel">
           <div class="wheel-band"></div>
           <ul class="wheel-list" role="listbox" tabindex="0" aria-labelledby="floorTitle"></ul>
+          <div class="wheel-fade" aria-hidden="true"></div>
           <div class="wheel-empty" hidden><span>請到參數設定填樓層數</span></div>
         </div>
       </div>
+    </div>
+    <p class="preview">施工位置：<b id="placeText"></b></p>
+  </section>
+
+  <!-- v006：工種滾輪＋細項滾輪同一列 -->
+  <section class="card">
+    <div class="wheels check" id="checkWheels">
       <div class="wheel-wrap">
-        <p class="label" id="itemTitle">查驗項目</p>
-        <div class="wheel" id="itemWheel">
+        <p class="label" id="tradeTitle">工種</p>
+        <div class="wheel" id="tradeWheel">
           <div class="wheel-band"></div>
-          <ul class="wheel-list" role="listbox" tabindex="0" aria-labelledby="itemTitle"></ul>
-          <div class="wheel-empty" hidden><span id="itemEmptyText">請到參數設定勾選施工項目</span><button type="button" id="goSettings2">前往參數設定</button></div>
+          <ul class="wheel-list" role="listbox" tabindex="0" aria-labelledby="tradeTitle"></ul>
+          <div class="wheel-fade" aria-hidden="true"></div>
+          <div class="wheel-empty" hidden><span>沒有工種</span></div>
+        </div>
+      </div>
+      <div class="wheel-wrap">
+        <p class="label" id="subTitle">工作內容</p>
+        <div class="wheel" id="subWheel">
+          <div class="wheel-band"></div>
+          <ul class="wheel-list" role="listbox" tabindex="0" aria-labelledby="subTitle"></ul>
+          <div class="wheel-fade" aria-hidden="true"></div>
+          <div class="wheel-empty" hidden><span>這個工種還沒有工作內容，請到參數設定新增</span><button type="button" id="goSettings3">前往參數設定</button></div>
         </div>
       </div>
     </div>
-    <p id="placePreview">施工位置：<b id="placeText"></b></p>
+    <div class="check-empty" id="checkEmpty" hidden>
+      <span>請到參數設定勾選今天的工種</span>
+      <button type="button" id="goSettings2">前往參數設定</button>
+    </div>
+    <p class="preview">查驗項目：<b id="checkText"></b></p>
   </section>
 
   <section class="card" aria-labelledby="resultTitle">
@@ -419,13 +505,14 @@
   </section>
 
   <section class="card" aria-labelledby="itemSetTitle">
-    <h2 id="itemSetTitle">施工項目（勾起來的才會出現在主畫面）</h2>
+    <h2 id="itemSetTitle">工種（勾今天現場有出現的，主畫面只列有勾的工種）</h2>
     <div class="add-row">
-      <input type="text" id="s_newItem" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="例如：打石-漏漿剃除" aria-label="新的施工項目">
-      <button type="button" class="btn btn-blue" id="addItem">新增</button>
+      <input type="text" id="s_newTrade" autocomplete="off" enterkeyhint="done" maxlength="20" placeholder="新增工種，例如：水電" aria-label="新的工種名稱">
+      <button type="button" class="btn btn-blue" id="addTrade">新增</button>
     </div>
-    <ul id="itemList"></ul>
-    <p id="itemEmpty">還沒有施工項目，請在上面輸入後按「新增」。</p>
+    <ul id="tradeList"></ul>
+    <p id="itemEmpty">還沒有工種，請在上面輸入後按「新增」。</p>
+    <p class="hint">點工種整列就能勾選或取消；點右邊箭頭可以新增、刪除這個工種的工作內容。</p>
   </section>
 
   <section class="card" aria-labelledby="logoTitle">
@@ -482,6 +569,7 @@
   var 標誌圖 = null;   // 已載入的標誌 <img>，沒有就是 null
   var 流水號 = 0;      // 每壓一次加一，只採用最後一次的結果
   var 分享中 = false;  // 分享選單開著的時候，不理會再按「存到相簿」
+  var 分享序號 = 0;    // v006：每次分享加一，只讓最新那次的結果改「分享中」
 
   // ===== 時間格式：西元 2026.12.10（照公司範例） =====
   function 補零(n) { return (n < 10 ? '0' : '') + n; }
@@ -558,13 +646,73 @@
   設定.person = String(設定.person || '');
   設定.above = 整數(設定.above, 0, 地上上限, 10);
   設定.below = 整數(設定.below, 0, 地下上限, 0);
+  // v005 的 items 原樣保留不改（萬一要退回 v005 還能用），v006 只讀寫 trades
   設定.items = (Array.isArray(設定.items) ? 設定.items : []).filter(function (o) {
     return o && typeof o.text === 'string' && o.text.trim();
   }).map(function (o) { return { text: o.text.trim(), on: o.on !== false }; });
+
+  // ===== v006：施工項目兩層＝工種（有勾選）→ 細項（固定的工作內容） =====
+  function 整理字(v) { return String(v || '').replace(/\s+/g, ' ').trim(); }
+  // 以第一個「-」拆成工種和細項；沒有「-」（或拆出來一邊是空的）放到「其他」
+  function 拆項目(文字) {
+    var t = 整理字(文字), i = t.search(/[-－—–]/);   // v007：全形「－」與「—」「–」也算
+    if (i > 0 && 整理字(t.slice(i + 1))) return { trade: 整理字(t.slice(0, i)), sub: 整理字(t.slice(i + 1)) };
+    return { trade: 其他工種, sub: t };
+  }
+  function 找工種(名) {
+    for (var i = 0; i < 設定.trades.length; i++) if (設定.trades[i].name === 名) return 設定.trades[i];
+    return null;
+  }
+  // 確保有這個工種（沒有就新增，on 只在新增時採用）與這個細項；回傳工種
+  function 放入(工種名, 細項, on) {
+    var t = 找工種(工種名);
+    if (!t) { t = { name: 工種名, on: !!on, items: [] }; 設定.trades.push(t); }
+    if (細項 && t.items.indexOf(細項) < 0) t.items.push(細項);
+    return t;
+  }
+  var 其他工種 = '其他';
+
+  if (!Array.isArray(設定.trades)) {
+    // 第一次開 v006：從 v005 的施工項目清單轉過來
+    設定.trades = [];
+    設定.items.forEach(function (o) {
+      var p = 拆項目(o.text);
+      var t = 放入(p.trade, p.sub, false);
+      if (o.on) t.on = true;          // v005 有勾的項目，它的工種就勾起來
+    });
+    // 主畫面原本選的「工種-細項」也拆開帶過來
+    if (主選 && typeof 主選.item === 'string' && 主選.item && typeof 主選.trade !== 'string') {
+      var 舊選 = 拆項目(主選.item);
+      主選.trade = 舊選.trade; 主選.sub = 舊選.sub;
+      主選.lastSub = Object.create(null); 主選.lastSub[舊選.trade] = 舊選.sub;
+    }
+    存設定(); 存主選();
+  }
+  // 清理（避免資料格式不對讓畫面壞掉）
+  (function () {
+    var 看過 = Object.create(null);
+    設定.trades = 設定.trades.filter(function (t) {
+      if (!t || typeof t.name !== 'string' || !整理字(t.name)) return false;
+      t.name = 整理字(t.name);
+      if (看過[t.name]) return false;
+      看過[t.name] = true;
+      return true;
+    }).map(function (t) {
+      var 細看過 = Object.create(null);
+      var items = (Array.isArray(t.items) ? t.items : []).map(整理字).filter(function (s) {
+        if (!s || 細看過[s]) return false;
+        細看過[s] = true; return true;
+      });
+      return { name: t.name, on: t.on === true, items: items };
+    });
+  })();
   主選 = {
     bldg: (主選.bldg === 'A' || 主選.bldg === 'B') ? 主選.bldg : '',
     floor: typeof 主選.floor === 'number' ? 主選.floor : null,
-    item: typeof 主選.item === 'string' ? 主選.item : '',
+    item: typeof 主選.item === 'string' ? 主選.item : '',   // v005 用的，保留給退版
+    trade: typeof 主選.trade === 'string' ? 主選.trade : '',
+    sub: typeof 主選.sub === 'string' ? 主選.sub : '',
+    lastSub: Object.assign(Object.create(null), (主選.lastSub && typeof 主選.lastSub === 'object') ? 主選.lastSub : null),   // 每個工種上次選的細項
     result: ['施工中', '合格', '不合格'].indexOf(主選.result) >= 0 ? 主選.result : ''
   };
 
@@ -586,12 +734,19 @@
     if (typeof 主選.floor === 'number' && 主選.floor !== 0) s += 樓層文字(主選.floor);
     return s;
   }
+  // v006：浮水印的查驗項目＝「工種-細項」；工種「其他」只寫細項；工種底下沒有細項時只寫工種
+  function 查驗項目文字() {
+    var t = 找工種(主選.trade);
+    if (!t || !t.on) return '';
+    if (!主選.sub || t.items.indexOf(主選.sub) < 0) return t.name === 其他工種 ? '' : t.name;
+    return t.name === 其他工種 ? 主選.sub : t.name + '-' + 主選.sub;
+  }
   // 壓浮水印用的五欄資料
   function 目前資料() {
     return {
       name: 設定.name,
       place: 施工位置(),
-      check: 主選.item || '',
+      check: 查驗項目文字(),
       result: 主選.result || '',
       person: 設定.person
     };
@@ -605,8 +760,8 @@
     var 索引 = 0;
     var 停下計時 = null, 畫框 = 0;
 
-    function 格高() { return (項們[0] && 項們[0].el.offsetHeight) || 50; }
-    function 立體() {   // 越遠越淡、越往後倒，像 iPhone 的滾輪
+    function 格高() { return (項們[0] && 項們[0].el.offsetHeight) || 54; }
+    function 立體() {   // 越遠越淡、越小（v006 拿掉 3D 旋轉，iOS 上會擋住手指捲動）
       畫框 = 0;
       var 位置 = 列表.scrollTop / 格高();
       for (var i = 0; i < 項們.length; i++) {
@@ -614,7 +769,7 @@
         var st = 項們[i].el.style;
         if (絕 > 3.5) { if (st.opacity !== '0.2') { st.opacity = '0.2'; st.transform = ''; } continue; }
         st.opacity = String(Math.max(0.2, 1 - 絕 * 0.3));
-        st.transform = 'rotateX(' + (-d * 18).toFixed(1) + 'deg) scale(' + Math.max(0.8, 1 - 絕 * 0.07).toFixed(3) + ')';
+        st.transform = 'scale(' + Math.max(0.8, 1 - 絕 * 0.07).toFixed(3) + ')';   // v006：只用 2D 縮放，不做 3D 旋轉
       }
     }
     function 標選() {
@@ -625,7 +780,7 @@
     }
     function 停下() {
       if (!項們.length) return;
-      if (列表.offsetParent === null) return;   // v005：主畫面已隱藏（切到參數設定）時捲動位置會變 0，不判定，避免樓層／項目被改成第一格
+      if (列表.offsetParent === null) return;   // v005（v006 三個滾輪都套用）：主畫面已隱藏（切到參數設定）時捲動位置會變 0，不判定，避免樓層／項目被改成第一格
       var i = Math.max(0, Math.min(項們.length - 1, Math.round(列表.scrollTop / 格高())));
       if (i !== 索引) { 索引 = i; 標選(); 改變時(項們[i].value); }
     }
@@ -646,6 +801,8 @@
     });
 
     return {
+      // v007：立即停下判定（不等 0.11 秒）；主畫面隱藏時 停下() 本身就不判定
+      立即停下: function () { clearTimeout(停下計時); 停下(); },
       // 選項們：[{ value, text, unit }]；回傳實際選到的值（原本的值不在清單裡時改選最接近的）
       設定選項: function (選項們, 目前值, 找最近) {
         while (列表.firstChild) 列表.removeChild(列表.firstChild);
@@ -672,6 +829,7 @@
         空白提示.hidden = 項們.length > 0;
         列表.hidden = 項們.length === 0;
         根.querySelector('.wheel-band').hidden = 項們.length === 0;
+        根.querySelector('.wheel-fade').hidden = 項們.length === 0;
         if (!項們.length) { 索引 = -1; return null; }
         var i = -1;
         for (var k = 0; k < 項們.length; k++) { if (項們[k].value === 目前值) { i = k; break; } }
@@ -688,9 +846,32 @@
   var 樓層滾輪 = 建滾輪($('floorWheel'), function (v) {
     主選.floor = v; 存主選(); 更新施工位置(); 排程重壓(250);
   });
-  var 項目滾輪 = 建滾輪($('itemWheel'), function (v) {
-    主選.item = v; 存主選(); 排程重壓(250);
+  // v006：工種滾輪（只列有勾的工種）＋細項滾輪（列出這個工種底下全部細項）
+  var 工種滾輪 = 建滾輪($('tradeWheel'), function (v) {
+    主選.trade = v;
+    套用細項(主選.lastSub[v]);   // 換工種：細項改成上次在這個工種選的，沒有就第一個
+    選項變了();
   });
+  var 細項滾輪 = 建滾輪($('subWheel'), function (v) {
+    主選.sub = v;
+    if (主選.trade) 主選.lastSub[主選.trade] = v;
+    選項變了();
+  });
+  function 選項變了() {
+    主選.item = 查驗項目文字();
+    存主選(); 更新查驗項目(); 排程重壓(250);
+  }
+  // 依目前工種重建細項滾輪；目標值不在這個工種底下時選第一個
+  function 套用細項(目標) {
+    var t = 找工種(主選.trade);
+    var 細項們 = t ? t.items : [];
+    主選.sub = 細項滾輪.設定選項(細項們.map(function (s) { return { value: s, text: s }; }), 目標) || '';
+    if (主選.trade && 主選.sub) 主選.lastSub[主選.trade] = 主選.sub;
+  }
+  function 更新查驗項目() {
+    var s = 查驗項目文字();
+    $('checkText').textContent = s || '（未選）';
+  }
 
   function 樓層選項() {
     var 選項 = [];
@@ -708,17 +889,28 @@
 
   // 主畫面依目前設定重新整理（開啟時、從設定頁回來時）
   function 重建主畫面() {
-    var 舊位置 = 施工位置(), 舊項目 = 主選.item;
+    var 舊位置 = 施工位置(), 舊項目 = 查驗項目文字();
     主選.floor = 樓層滾輪.設定選項(樓層選項(), 主選.floor, 最近樓層);
-    var 勾的 = 設定.items.filter(function (o) { return o.on; });
-    $('itemEmptyText').textContent = 設定.items.length ? '請到參數設定勾選施工項目' : '還沒有施工項目，請到參數設定新增';
-    主選.item = 項目滾輪.設定選項(勾的.map(function (o) { return { value: o.text, text: o.text }; }), 主選.item) || '';
+    var 勾的工種 = 設定.trades.filter(function (t) { return t.on; });
+    $('checkWheels').hidden = 勾的工種.length === 0;
+    $('checkEmpty').hidden = 勾的工種.length > 0;
+    if (勾的工種.length) {
+      主選.trade = 工種滾輪.設定選項(勾的工種.map(function (t) { return { value: t.name, text: t.name }; }), 主選.trade) || '';
+      var 目標 = 主選.sub;
+      var t = 找工種(主選.trade);
+      if (!t || t.items.indexOf(目標) < 0) 目標 = 主選.lastSub[主選.trade];
+      套用細項(目標);
+    } else {
+      主選.trade = ''; 主選.sub = '';   // 每個工種上次選的細項仍記在 lastSub
+    }
+    主選.item = 查驗項目文字();
     存主選();
     更新施工位置();
+    更新查驗項目();
     更新棟別();
     更新快速鈕();
     更新摘要();
-    return 舊位置 !== 施工位置() || 舊項目 !== 主選.item;
+    return 舊位置 !== 施工位置() || 舊項目 !== 查驗項目文字();
   }
 
   function 更新施工位置() {
@@ -1149,73 +1341,163 @@
     return svg;
   }
 
-  function 畫項目清單() {
-    var ul = $('itemList');
-    while (ul.firstChild) ul.removeChild(ul.firstChild);
-    設定.items.forEach(function (o, i) {
-      var li = document.createElement('li');
-      li.className = 'item-row' + (o.on ? ' on' : '');
-      var 勾 = document.createElement('button');
-      勾.type = 'button';
-      勾.className = 'item-check';
-      勾.setAttribute('role', 'checkbox');
-      勾.setAttribute('aria-checked', String(o.on));
-      勾.appendChild(做勾勾());
-      var t = document.createElement('span');
-      t.className = 't';
-      t.textContent = o.text;
-      勾.appendChild(t);
-      勾.addEventListener('click', function () {
-        o.on = !o.on;
-        li.classList.toggle('on', o.on);
-        勾.setAttribute('aria-checked', String(o.on));
-        存設定();
-      });
-      var 刪 = document.createElement('button');
-      刪.type = 'button';
-      刪.className = 'item-del';
-      刪.setAttribute('aria-label', '刪除「' + o.text + '」');
-      刪.appendChild(做垃圾桶());
-      刪.addEventListener('click', function () {
-        if (!window.confirm('確定刪除「' + o.text + '」？')) return;
-        設定.items.splice(i, 1);
-        存設定();
-        畫項目清單();
-        顯示設定狀態('已刪除「' + o.text + '」');
-      });
-      li.appendChild(勾);
-      li.appendChild(刪);
-      ul.appendChild(li);
-    });
-    $('itemEmpty').hidden = 設定.items.length > 0;
+  function 做箭頭() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.6');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M6 9l6 6 6-6');
+    svg.appendChild(p);
+    return svg;
+  }
+  function 做元素(標籤, 類別, 文字) {
+    var el = document.createElement(標籤);
+    if (類別) el.className = 類別;
+    if (文字 != null) el.textContent = 文字;
+    return el;
   }
 
-  function 新增項目() {
-    var el = $('s_newItem');
-    var v = el.value.replace(/\s+/g, ' ').trim();
-    if (!v) { 顯示設定狀態('請先輸入施工項目名稱', true); el.focus(); return; }
-    for (var i = 0; i < 設定.items.length; i++) {
-      if (設定.items[i].text === v) {
-        設定.items[i].on = true;   // 已經有：直接幫忙勾起來
-        存設定(); 畫項目清單();
-        顯示設定狀態('「' + v + '」已經在清單裡，已幫你勾選');
-        el.value = '';
-        return;
+  // ===== v006：工種清單（整列點一下勾／取消；箭頭展開細項編輯） =====
+  var 展開的 = {};   // 哪些工種的細項目前展開（只記在這次開啟）
+  function 細項數文字(t) { return t.items.length ? t.items.length + ' 項' : '沒有細項'; }
+
+  function 畫項目清單(要聚焦工種) {
+    var ul = $('tradeList');
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    設定.trades.forEach(function (t) {
+      var li = 做元素('li');
+      var 列 = 做元素('div', 'item-row' + (t.on ? ' on' : ''));
+      var 勾 = 做元素('button', 'item-check');
+      勾.type = 'button';
+      勾.setAttribute('role', 'checkbox');
+      勾.setAttribute('aria-checked', String(t.on));
+      勾.appendChild(做勾勾());
+      勾.appendChild(做元素('span', 't', t.name));
+      勾.appendChild(做元素('span', 'n', 細項數文字(t)));
+      勾.addEventListener('click', function () {   // 只切換這一列，不重畫整張清單，點起來比較快
+        t.on = !t.on;
+        列.classList.toggle('on', t.on);
+        勾.setAttribute('aria-checked', String(t.on));
+        存設定();
+      });
+      var 開 = 做元素('button', 'item-open');
+      開.type = 'button';
+      開.setAttribute('aria-expanded', String(!!展開的[t.name]));
+      開.setAttribute('aria-label', '編輯「' + t.name + '」的工作內容');
+      開.appendChild(做箭頭());
+      列.appendChild(勾);
+      列.appendChild(開);
+      li.appendChild(列);
+
+      var 面板 = 做元素('div', 'sub-panel');
+      面板.hidden = !展開的[t.name];
+      if (t.items.length) {
+        var 細ul = 做元素('ul', 'sub-list');
+        t.items.forEach(function (細) {
+          var 細li = 做元素('li', 'sub-row');
+          細li.appendChild(做元素('span', 'sub-t', 細));
+          var 刪 = 做元素('button', 'item-del');
+          刪.type = 'button';
+          刪.setAttribute('aria-label', '刪除「' + t.name + '-' + 細 + '」');
+          刪.appendChild(做垃圾桶());
+          刪.addEventListener('click', function () {
+            if (!window.confirm('確定刪除「' + t.name + '」的「' + 細 + '」？')) return;
+            var k = t.items.indexOf(細);
+            if (k >= 0) t.items.splice(k, 1);
+            存設定(); 畫項目清單();
+            顯示設定狀態('已刪除「' + t.name + '-' + 細 + '」');
+          });
+          細li.appendChild(刪);
+          細ul.appendChild(細li);
+        });
+        面板.appendChild(細ul);
+      } else {
+        面板.appendChild(做元素('p', 'sub-none', '還沒有工作內容，請在下面新增。'));
       }
-    }
-    設定.items.push({ text: v, on: true });
-    存設定();
-    畫項目清單();
-    el.value = '';
-    顯示設定狀態('已新增「' + v + '」');
+      var 加列 = 做元素('div', 'add-row');
+      var 輸入 = 做元素('input');
+      輸入.type = 'text';
+      輸入.autocomplete = 'off';
+      輸入.maxLength = 30;
+      輸入.setAttribute('enterkeyhint', 'done');
+      輸入.placeholder = '新增工作內容';
+      輸入.setAttribute('aria-label', '新增「' + t.name + '」的工作內容');
+      var 加 = 做元素('button', 'btn btn-blue', '新增');
+      加.type = 'button';
+      function 加細項() {
+        var v = 整理字(輸入.value);
+        if (!v) { 顯示設定狀態('請先輸入工作內容', true); 輸入.focus(); return; }
+        if (t.items.indexOf(v) >= 0) { 顯示設定狀態('「' + t.name + '」已經有「' + v + '」', true); return; }
+        t.items.push(v);
+        存設定();
+        畫項目清單(t.name);   // 重畫後游標回到同一個輸入框，可以連續新增
+        顯示設定狀態('已新增「' + t.name + '-' + v + '」');
+      }
+      加.addEventListener('click', 加細項);
+      輸入.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); 加細項(); }
+      });
+      加列.appendChild(輸入);
+      加列.appendChild(加);
+      面板.appendChild(加列);
+      var 刪工種 = 做元素('button', 'trade-del', '刪除工種「' + t.name + '」');
+      刪工種.type = 'button';
+      刪工種.addEventListener('click', function () {
+        var 提醒 = t.items.length ? '和底下 ' + t.items.length + ' 項工作內容' : '';
+        if (!window.confirm('確定刪除工種「' + t.name + '」' + 提醒 + '？')) return;
+        var k = 設定.trades.indexOf(t);
+        if (k >= 0) 設定.trades.splice(k, 1);
+        delete 展開的[t.name];
+        存設定(); 畫項目清單();
+        顯示設定狀態('已刪除工種「' + t.name + '」');
+      });
+      面板.appendChild(刪工種);
+      li.appendChild(面板);
+
+      開.addEventListener('click', function () {
+        展開的[t.name] = !展開的[t.name];
+        面板.hidden = !展開的[t.name];
+        開.setAttribute('aria-expanded', String(!!展開的[t.name]));
+      });
+      ul.appendChild(li);
+      if (要聚焦工種 === t.name) 輸入.focus();
+    });
+    $('itemEmpty').hidden = 設定.trades.length > 0;
   }
-  $('addItem').addEventListener('click', 新增項目);
-  $('s_newItem').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); 新增項目(); }
+
+  function 新增工種() {
+    var el = $('s_newTrade');
+    var v = 整理字(el.value);
+    if (!v) { 顯示設定狀態('請先輸入工種名稱', true); el.focus(); return; }
+    // 順手輸入「打石-露漿剔除」也行：拆成工種和工作內容一起加
+    var 細 = '';
+    var i = v.search(/[-－—–]/);   // v007：同上
+    if (i > 0) { 細 = 整理字(v.slice(i + 1)); v = 整理字(v.slice(0, i)); }
+    var 原有 = 找工種(v);
+    var t = 放入(v, 細, true);   // 新的工種預設勾起來（加了通常就是今天要用）
+    if (原有) t.on = true;
+    展開的[v] = true;
+    存設定();
+    畫項目清單(v);
+    el.value = '';
+    顯示設定狀態(原有 ? '「' + v + '」已經在清單裡，已幫你勾選' + (細 ? '並加入「' + 細 + '」' : '')
+                     : '已新增工種「' + v + '」' + (細 ? '和「' + 細 + '」' : '，請在下面加工作內容'));
+  }
+  $('addTrade').addEventListener('click', 新增工種);
+  $('s_newTrade').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); 新增工種(); }
   });
 
   // ===== 切換畫面 =====
+  var 進設定前 = null;   // v007：進參數設定前的施工位置／查驗項目（設定頁一改就生效，要在進去前記）
   function 開設定() {
+    進設定前 = { 位置: 施工位置(), 項目: 查驗項目文字() };
     填設定頁();
     顯示設定狀態('');
     $('viewMain').hidden = true;
@@ -1228,29 +1510,48 @@
     $('viewMain').hidden = false;
     window.scrollTo(0, 0);
     重建主畫面();
+    if (進設定前) {   // v007：選項被自動改掉時提示
+      var 提示 = [], 舊位置 = 進設定前.位置, 舊項目 = 進設定前.項目;
+      進設定前 = null;
+      if (舊項目 !== 查驗項目文字()) 提示.push('查驗項目已改為『' + (查驗項目文字() || '未選') + '』');
+      if (舊位置 !== 施工位置()) 提示.push('施工位置已改為『' + (施工位置() || '未選') + '』');
+      if (提示.length) { $('changeTip').textContent = 提示.join('，') + '，請確認（點一下關閉）'; $('changeTip').hidden = false; }
+    }
     排程重壓(0);   // 設定改過（案名、拍攝者、標誌、樓層範圍、勾選項目）時，還沒存的那張跟著更新
   }
   $('openSettings').addEventListener('click', 開設定);
   $('summary').addEventListener('click', 開設定);
   $('goSettings2').addEventListener('click', 開設定);
+  $('goSettings3').addEventListener('click', 開設定);
   $('closeSettings').addEventListener('click', 回主畫面);
   $('closeSettings2').addEventListener('click', 回主畫面);
+
+  // v007：撥完滾輪立刻拍照時，先把三個滾輪的選項寫進去，避免浮水印用到舊選項
+  function 滾輪立即停下() { 樓層滾輪.立即停下(); 工種滾輪.立即停下(); 細項滾輪.立即停下(); }
+  $('camBtn').addEventListener('click', 滾輪立即停下);
+  function 關提示() { $('changeTip').hidden = true; }
+  $('changeTip').addEventListener('click', 關提示);
+  $('camBtn').addEventListener('click', 關提示);
 
   // ===== 拍照：拿到照片 → 壓浮水印 → 立刻自動跳出分享選單 =====
   $('camInput').addEventListener('change', function (e) {
     var file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    滾輪立即停下();   // v007：壓浮水印前再確認一次選項
     var 現在 = new Date();
+    var 已換原圖 = false;   // v006 修正(a)：記住這次有沒有把上一張的原圖換掉
     clearTimeout(重壓計時);
     顯示存檔鈕(false);
     縮圖說明('處理中…');   // 修正(a)：先清掉上一張的「已存好」
     $('camBtn').classList.add('busy');
     顯示狀態('壓浮水印中…');
     讀成圖片(file).then(function (圖) {
+      var 新畫布 = 縮圖到畫布(圖, 長邊上限);   // v006：新畫布成功後才釋放上一張
       if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; }
-      原圖畫布 = 縮圖到畫布(圖, 長邊上限);
+      原圖畫布 = 新畫布;
       拍照時間 = 現在;
+      已換原圖 = true;
       return 產生成品();
     }).then(function (採用) {
       $('camBtn').classList.remove('busy');
@@ -1258,8 +1559,22 @@
       // 沒採用＝這段時間改了資料、已經有一次重壓接手，由重壓負責顯示「還沒存」和大按鈕
     }).catch(function () {
       $('camBtn').classList.remove('busy');
-      if (原圖畫布) { 縮圖說明('還沒存'); 顯示存檔鈕(true); }   // v005：上一張還沒存，把大按鈕還回來
-      else 縮圖說明('');
+      if (已換原圖) {
+        // v006 修正(a)：這次的原圖已經換掉，輸出檔還是上一張的，不能給大按鈕去存它；全部清掉
+        if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; 原圖畫布 = null; }
+        輸出檔 = null;
+        if (預覽網址) { URL.revokeObjectURL(預覽網址); 預覽網址 = null; }
+        $('thumb').removeAttribute('src');
+        $('lastShot').classList.remove('show');
+        縮圖說明('');
+        顯示存檔鈕(false);
+      } else if (原圖畫布 && 輸出檔) {
+        // 照片根本讀不出來（原圖沒換）且上一張還沒存：上一張的大按鈕還回來
+        縮圖說明('上一張還沒存');
+        顯示存檔鈕(true);
+      } else {
+        縮圖說明('');
+      }
       顯示狀態('照片處理失敗，請再拍一次', true);
     });
   });
@@ -1278,6 +1593,9 @@
         縮圖說明('還沒存');
         顯示存檔鈕(true);
         顯示狀態('照片已壓好，請按下面的「存到相簿」');
+      } else {
+        // v006 修正(b)：手動按但上一次分享還沒結束
+        顯示狀態('上一次儲存還沒結束，請稍候再按，或長按縮圖選「加入照片」', true);
       }
       return;
     }
@@ -1294,19 +1612,20 @@
       return;
     }
     分享中 = true;
+    var 這次 = ++分享序號;
     var 分享;
     try { 分享 = navigator.share({ files: [檔] }); } catch (err) { 分享 = Promise.reject(err); }
     更新縮圖();
     縮圖說明('儲存中…');
     分享.then(function () {
-      分享中 = false;
+      if (這次 === 分享序號) 分享中 = false;
       if (檔 !== 輸出檔) return;   // 這段時間已經換成別張（重壓會負責顯示大按鈕）
       顯示存檔鈕(false);
       if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; 原圖畫布 = null; }  // 已存好：改資料只影響下一張
       縮圖說明('已存好 ' + 時分秒(拍照時間), true);
       顯示狀態('已存好，可以拍下一張');
     }, function (err) {
-      分享中 = false;
+      if (這次 === 分享序號) 分享中 = false;
       if (檔 !== 輸出檔) return;
       顯示存檔鈕(true);
       if (err && err.name === 'AbortError') {
@@ -1326,7 +1645,16 @@
   $('saveBtn').addEventListener('click', function () { 存相簿(false); });
   // v005：iOS 分享結果偶爾不回來；網頁回到前景時解除「分享中」
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') 分享中 = false;
+    if (document.visibilityState !== 'visible' || !分享中) return;
+    分享中 = false;
+    分享序號++;   // 舊的那次分享結果如果晚到，不要再改旗標
+    // v006 修正(c)：照片還沒存好（存好時原圖會釋放）就改回「還沒存」並給大按鈕
+    if (原圖畫布 && 輸出檔) {
+      更新縮圖();
+      縮圖說明('還沒存');
+      顯示存檔鈕(true);
+      顯示狀態('如果剛才沒有存到，請按下面的「存到相簿」');
+    }
   });
 
   function 下載() {
