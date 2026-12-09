@@ -10,12 +10,15 @@
 <meta name="theme-color" content="#14181f">
 <title>工地水印相機</title>
 <!--
-  工地水印相機 v003（115/12/10）
-  自用版：拍照後在左下角壓上「標誌格＋藍色工程名稱條＋五行查驗資料」，存回手機相簿。
-  v003：拍完壓好浮水印就自動跳出分享選單（按「儲存影像」即完成），不再有預覽確認；
-        自動跳出被 iPhone 擋下時，才顯示一顆大的「存到相簿」按鈕當退路。
-  公司標誌由使用者自己從相簿選圖，只存在這支手機上；網頁本身不含任何標誌。
-  單一檔案、不連外網、不定位、不上傳。
+  工地水印相機 v004（115/12/10）
+  自用版：拍照後在左下角壓上「標誌格＋藍色工程名稱條＋五行查驗資料」，自動跳出分享選單存回相簿。
+  v004：
+    - 新增「參數設定」頁：案名、地上／地下樓層數、拍攝者、施工項目清單（可新增、刪除、勾選）、公司標誌。
+    - 主畫面只留拍照時常改的：棟別（A／B 勾選）、樓層滾輪、查驗項目滾輪（只列設定頁勾起來的項目）、查驗結果三顆鈕。
+    - 第一次開啟時，自動把 v003 存的工程名稱、拍攝人員、查驗項目、查驗結果、施工位置、標誌帶過來。
+    - 修正：壓浮水印時改資料（重壓）那張照片會沒有存檔按鈕；連按「存到相簿」會重複叫出分享。
+  浮水印樣式、拍攝時間、自動分享流程與 v003 相同。
+  單一檔案、不連外網、不定位、不上傳、不用外部套件。
 -->
 <style>
   :root {
@@ -24,11 +27,14 @@
     --text: #111827;
     --muted: #6b7280;
     --line: #d1d5db;
+    --soft: #eef2f7;
     --accent: #f5b301;      /* 工地黃 */
     --accent-ink: #1f1a00;
     --blue: #2f6bd8;
     --ok: #15803d;
     --danger: #b91c1c;
+    --wheel-h: 50px;        /* 滾輪每一格的高度 */
+    --wheel-n: 5;           /* 滾輪一次看到幾格（單數） */
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -37,6 +43,7 @@
       --text: #f3f4f6;
       --muted: #9ca3af;
       --line: #374151;
+      --soft: #232a35;
       --ok: #4ade80;
       --danger: #f87171;
     }
@@ -47,49 +54,141 @@
     font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
     font-size: 18px;
     line-height: 1.5;
-    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 24px);
     max-width: 640px;
     margin: 0 auto;
   }
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
-  h1 { font-size: 24px; margin: 0; letter-spacing: 1px; }
-  #clock { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 16px; text-align: right; }
+  [hidden] { display: none !important; }
+  .view { animation: fadein .25s cubic-bezier(.16,1,.3,1); }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 12px; }
+  h1 { font-size: 23px; margin: 0; letter-spacing: 1px; line-height: 1.25; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; }
+  .head-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 48px; padding: 0 16px;
+    border-radius: 14px; border: 2px solid var(--line);
+    background: var(--card); color: var(--text);
+    font: inherit; font-size: 17px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+    transition: transform .12s ease;
+  }
+  .head-btn:active { transform: scale(.96); }
+  .head-btn svg { width: 20px; height: 20px; }
+  .head-btn.done { background: var(--blue); border-color: var(--blue); color: #fff; }
 
   .card {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 18px;
-    padding: 16px;
-    margin-bottom: 16px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
   }
-  .card h2 { font-size: 17px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
-  label.field { display: block; font-weight: 600; margin: 14px 0 6px; }
-  label.field.first { margin-top: 0; }
-  input[type=text] {
-    width: 100%;
-    font: inherit;
-    font-size: 19px;            /* 18px 以上，iPhone 點選時不會自動放大 */
-    padding: 14px 14px;
-    min-height: 56px;
-    border-radius: 12px;
-    border: 2px solid var(--line);
-    background: transparent;
-    color: var(--text);
+  .card h2 { font-size: 16px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  .label { font-size: 16px; color: var(--muted); font-weight: 600; margin: 0 0 8px; }
+
+  /* 主畫面頂端：案名、拍攝者（點了進設定） */
+  #summary {
+    display: flex; flex-direction: column; gap: 2px; width: 100%;
+    text-align: left; cursor: pointer; font: inherit; color: var(--text);
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 10px 14px; margin-bottom: 14px;
+  }
+  #sumName { font-weight: 700; font-size: 18px; }
+  #sumPerson { font-size: 15px; color: var(--muted); }
+  #summary.empty #sumName { color: var(--danger); }
+
+  /* 棟別：兩顆大勾選格 */
+  .bldg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bldg-btn {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    min-height: 64px; border-radius: 16px;
+    border: 2px solid var(--line); background: transparent; color: var(--text);
+    font: inherit; font-size: 22px; font-weight: 800; cursor: pointer;
+    transition: transform .12s ease, background-color .15s, border-color .15s, color .15s;
+  }
+  .bldg-btn:active { transform: scale(.97); }
+  .box {
+    width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px;
+    border: 2.5px solid var(--line); background: var(--card);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background-color .15s, border-color .15s;
+  }
+  .box svg { width: 20px; height: 20px; opacity: 0; transform: scale(.5); transition: opacity .15s, transform .2s cubic-bezier(.16,1,.3,1); }
+  .bldg-btn[aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .bldg-btn[aria-checked="true"] .box,
+  .item-row.on .box { background: #fff; border-color: #fff; color: var(--blue); }
+  .bldg-btn[aria-checked="true"] .box svg,
+  .item-row.on .box svg { opacity: 1; transform: none; }
+
+  /* 滾輪（iOS 那種直式滾輪，用 CSS 捲動定位做，不用外部套件） */
+  .wheels { display: grid; grid-template-columns: 38% 1fr; gap: 10px; }
+  .wheel-wrap { position: relative; }
+  .wheel {
+    position: relative;
+    height: calc(var(--wheel-h) * var(--wheel-n));
+    border-radius: 16px; border: 1px solid var(--line);
+    background: var(--soft);
+    overflow: hidden;
+  }
+  .wheel-band {
+    position: absolute; left: 6px; right: 6px;
+    top: calc(var(--wheel-h) * (var(--wheel-n) - 1) / 2);
+    height: var(--wheel-h);
+    border-radius: 12px; background: var(--card);
+    box-shadow: 0 1px 0 var(--line), 0 0 0 2px var(--blue) inset;
+    pointer-events: none;
+  }
+  .wheel-list {
+    position: relative;
+    height: 100%; margin: 0; list-style: none;
+    padding: calc(var(--wheel-h) * (var(--wheel-n) - 1) / 2) 0;
+    overflow-y: scroll; overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    perspective: 600px;
     outline: none;
-    transition: border-color .15s;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
   }
-  input[type=text]:focus { border-color: var(--accent); }
-  .saved { font-size: 14px; color: var(--ok); min-height: 20px; margin-top: 8px; }
+  .wheel-list::-webkit-scrollbar { display: none; }
+  .wheel-list:focus-visible { box-shadow: 0 0 0 3px var(--accent) inset; }
+  .wheel-item {
+    height: var(--wheel-h);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 0 10px;
+    scroll-snap-align: center;
+    font-size: 19px; font-weight: 600; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    will-change: transform, opacity;
+  }
+  .wheel-item .t { overflow: hidden; text-overflow: ellipsis; }
+  .wheel-item .u { font-size: 14px; font-weight: 600; }
+  .wheel-item.sel { color: var(--text); font-size: 22px; font-weight: 800; }
+  .wheel-empty {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; padding: 12px;
+    text-align: center; font-size: 16px; color: var(--muted);
+  }
+  .wheel-empty button {
+    min-height: 48px; padding: 0 16px; border-radius: 12px; border: none;
+    background: var(--blue); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  #placePreview { margin: 10px 0 0; font-size: 16px; color: var(--muted); }
+  #placePreview b { color: var(--text); font-size: 18px; }
 
   /* 查驗結果快速按鈕 */
-  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .chip {
-    min-height: 52px;
-    border-radius: 12px;
+    min-height: 56px;
+    border-radius: 14px;
     border: 2px solid var(--line);
     background: transparent;
     color: var(--text);
-    font: inherit; font-size: 18px; font-weight: 700;
+    font: inherit; font-size: 19px; font-weight: 700;
     cursor: pointer;
     transition: transform .12s ease, background-color .15s, border-color .15s, color .15s;
   }
@@ -97,22 +196,6 @@
   .chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
   .chip.c-ok[aria-pressed="true"] { background: #15803d; border-color: #15803d; }
   .chip.c-ng[aria-pressed="true"] { background: #b91c1c; border-color: #b91c1c; }
-
-  /* 公司標誌 */
-  .logo-row { display: flex; align-items: center; gap: 12px; }
-  .logo-box {
-    width: 72px; height: 72px; flex: 0 0 72px;
-    border-radius: 12px; border: 2px dashed var(--line);
-    background: #fff;
-    display: flex; align-items: center; justify-content: center;
-    overflow: hidden;
-    color: #9ca3af; font-size: 13px; text-align: center; line-height: 1.3;
-  }
-  .logo-box.has { border-style: solid; }
-  .logo-box img { max-width: 92%; max-height: 92%; display: block; }
-  .logo-box img[hidden] { display: none; }   /* 沒選標誌時不要顯示破圖 */
-  .logo-btns { flex: 1; display: grid; gap: 8px; }
-  .logo-btns .btn { min-height: 52px; font-size: 17px; border-radius: 12px; }
 
   .btn {
     display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -127,10 +210,9 @@
   .btn:active { transform: scale(.97); filter: brightness(.92); }
   .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px rgba(245,179,1,.35); }
   .btn-second { background: var(--card); color: var(--text); border: 2px solid var(--line); font-size: 19px; min-height: 64px; }
+  .btn-blue { background: var(--blue); color: #fff; box-shadow: 0 6px 18px rgba(47,107,216,.3); }
   .btn[disabled] { opacity: .45; }
-  .row { display: grid; gap: 12px; }
   .camera-icon { width: 30px; height: 30px; }
-
   .btn-primary.busy { opacity: .7; }
 
   /* 退路：自動跳出被擋時才出現的大按鈕 */
@@ -150,54 +232,138 @@
   #lastText { font-size: 15px; color: var(--muted); line-height: 1.4; }
   #lastText.ok { color: var(--ok); font-weight: 600; }
   .hint { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
-  #status { text-align: center; color: var(--muted); min-height: 24px; margin: 8px 0 0; font-size: 16px; }
-  #status.err { color: var(--danger); font-weight: 600; }
+  .status { text-align: center; color: var(--muted); min-height: 24px; margin: 8px 0 0; font-size: 16px; }
+  .status.err { color: var(--danger); font-weight: 600; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ===== 參數設定頁 ===== */
+  label.field { display: block; font-weight: 600; margin: 14px 0 6px; }
+  label.field.first { margin-top: 0; }
+  input[type=text] {
+    width: 100%;
+    font: inherit;
+    font-size: 19px;            /* 18px 以上，iPhone 點選時不會自動放大 */
+    padding: 12px 14px;
+    min-height: 56px;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  .floors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 6px; align-items: center; }
+  .stepper input { text-align: center; font-size: 22px; font-weight: 700; padding: 8px 4px; }
+  .step {
+    height: 56px; border-radius: 12px; border: 2px solid var(--line);
+    background: var(--soft); color: var(--text);
+    font: inherit; font-size: 26px; font-weight: 700; cursor: pointer; line-height: 1;
+  }
+  .step:active { transform: scale(.94); }
+  .unit { text-align: center; font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .add-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .add-row .btn { min-height: 56px; width: auto; padding: 0 18px; font-size: 18px; border-radius: 12px; }
+  #itemList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+  .item-row {
+    display: grid; grid-template-columns: 1fr 56px; gap: 8px; align-items: stretch;
+  }
+  .item-check {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 58px; padding: 8px 12px;
+    border-radius: 14px; border: 2px solid var(--line); background: transparent;
+    color: var(--text); font: inherit; font-size: 18px; font-weight: 600; text-align: left;
+    cursor: pointer; transition: background-color .15s, border-color .15s, color .15s;
+  }
+  .item-check .t { flex: 1; word-break: break-all; }
+  .item-row.on .item-check { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .item-del {
+    border-radius: 14px; border: 2px solid var(--line); background: transparent;
+    color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .item-del svg { width: 22px; height: 22px; }
+  .item-del:active, .item-check:active { transform: scale(.97); }
+  #itemEmpty { color: var(--muted); font-size: 15px; margin: 12px 0 0; }
+
+  /* 公司標誌 */
+  .logo-row { display: flex; align-items: center; gap: 12px; }
+  .logo-box {
+    width: 72px; height: 72px; flex: 0 0 72px;
+    border-radius: 12px; border: 2px dashed var(--line);
+    background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    color: #9ca3af; font-size: 13px; text-align: center; line-height: 1.3;
+  }
+  .logo-box.has { border-style: solid; }
+  .logo-box img { max-width: 92%; max-height: 92%; display: block; }
+  .logo-btns { flex: 1; display: grid; gap: 8px; }
+  .logo-btns .btn { min-height: 52px; font-size: 17px; border-radius: 12px; }
+  .saved { font-size: 14px; color: var(--ok); min-height: 20px; margin-top: 8px; }
+
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 
-<header>
-  <h1>工地水印相機</h1>
-  <div id="clock" aria-live="off"></div>
-</header>
-
-<section class="card" aria-labelledby="infoTitle">
-  <h2 id="infoTitle">工程資料（填一次，下次自動帶入）</h2>
-  <label class="field first" for="f_name">工程名稱</label>
-  <input type="text" id="f_name" data-key="name" autocomplete="off" enterkeyhint="next">
-  <label class="field" for="f_place">施工位置</label>
-  <input type="text" id="f_place" data-key="place" autocomplete="off" enterkeyhint="next">
-  <label class="field" for="f_check">查驗項目</label>
-  <input type="text" id="f_check" data-key="check" autocomplete="off" enterkeyhint="next">
-  <label class="field" for="f_result">查驗結果</label>
-  <input type="text" id="f_result" data-key="result" autocomplete="off" enterkeyhint="next">
-  <div class="quick" role="group" aria-label="查驗結果快速填入">
-    <button type="button" class="chip" data-quick="施工中" aria-pressed="false">施工中</button>
-    <button type="button" class="chip c-ok" data-quick="合格" aria-pressed="false">合格</button>
-    <button type="button" class="chip c-ng" data-quick="不合格" aria-pressed="false">不合格</button>
-  </div>
-  <label class="field" for="f_person">拍攝人員</label>
-  <input type="text" id="f_person" data-key="person" autocomplete="off" enterkeyhint="done">
-  <p class="hint">拍攝時間會自動壓上拍照當下的日期，不能手動修改。空白的欄位不會出現在照片上。</p>
-  <div class="saved" id="savedTip"></div>
-</section>
-
-<section class="card" aria-labelledby="logoTitle">
-  <h2 id="logoTitle">公司標誌（選用，只存在這支手機上）</h2>
-  <div class="logo-row">
-    <div class="logo-box" id="logoBox"><span id="logoEmpty">尚未選擇</span><img id="logoPreview" alt="目前使用的公司標誌" hidden></div>
-    <div class="logo-btns">
-      <label class="btn btn-second" for="logoInput" role="button">選擇公司標誌圖</label>
-      <button class="btn btn-second" id="logoRemove" type="button" disabled>移除標誌</button>
+<!-- ===================== 主畫面 ===================== -->
+<main id="viewMain" class="view">
+  <header>
+    <div>
+      <h1>工地水印相機</h1>
+      <div id="clock" aria-live="off"></div>
     </div>
-  </div>
-  <input type="file" id="logoInput" class="visually-hidden" accept="image/*">
-  <p class="hint">從相簿選一張標誌圖（含公司名稱的那塊），之後每張照片都會畫在浮水印左上角。</p>
-</section>
+    <button class="head-btn" id="openSettings" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      參數設定
+    </button>
+  </header>
 
-<div class="row">
+  <button type="button" id="summary" aria-label="目前的案名與拍攝者，點一下到參數設定修改">
+    <span id="sumName"></span>
+    <span id="sumPerson"></span>
+  </button>
+
+  <section class="card" aria-labelledby="bldgTitle">
+    <p class="label" id="bldgTitle">棟別</p>
+    <div class="bldg" role="radiogroup" aria-labelledby="bldgTitle">
+      <button type="button" class="bldg-btn" role="radio" data-bldg="A" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>A棟</button>
+      <button type="button" class="bldg-btn" role="radio" data-bldg="B" aria-checked="false"><span class="box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>B棟</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="wheels">
+      <div class="wheel-wrap">
+        <p class="label" id="floorTitle">樓層</p>
+        <div class="wheel" id="floorWheel">
+          <div class="wheel-band"></div>
+          <ul class="wheel-list" role="listbox" tabindex="0" aria-labelledby="floorTitle"></ul>
+          <div class="wheel-empty" hidden><span>請到參數設定填樓層數</span></div>
+        </div>
+      </div>
+      <div class="wheel-wrap">
+        <p class="label" id="itemTitle">查驗項目</p>
+        <div class="wheel" id="itemWheel">
+          <div class="wheel-band"></div>
+          <ul class="wheel-list" role="listbox" tabindex="0" aria-labelledby="itemTitle"></ul>
+          <div class="wheel-empty" hidden><span id="itemEmptyText">請到參數設定勾選施工項目</span><button type="button" id="goSettings2">前往參數設定</button></div>
+        </div>
+      </div>
+    </div>
+    <p id="placePreview">施工位置：<b id="placeText"></b></p>
+  </section>
+
+  <section class="card" aria-labelledby="resultTitle">
+    <p class="label" id="resultTitle">查驗結果</p>
+    <div class="quick" role="group" aria-labelledby="resultTitle">
+      <button type="button" class="chip" data-quick="施工中" aria-pressed="false">施工中</button>
+      <button type="button" class="chip c-ok" data-quick="合格" aria-pressed="false">合格</button>
+      <button type="button" class="chip c-ng" data-quick="不合格" aria-pressed="false">不合格</button>
+    </div>
+  </section>
+
   <label class="btn btn-primary" for="camInput" id="camBtn" role="button">
     <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>
@@ -205,25 +371,95 @@
     拍照
   </label>
   <input type="file" id="camInput" class="visually-hidden" accept="image/*" capture="environment">
-</div>
-<p id="status" role="status"></p>
-<button class="btn" id="saveBtn" type="button">存到相簿</button>
-<div id="lastShot">
-  <img id="thumb" alt="剛拍的照片縮圖">
-  <div id="lastText"></div>
-</div>
+  <p id="status" class="status" role="status"></p>
+  <button class="btn" id="saveBtn" type="button">存到相簿</button>
+  <div id="lastShot">
+    <img id="thumb" alt="剛拍的照片縮圖">
+    <div id="lastText"></div>
+  </div>
+</main>
+
+<!-- ===================== 參數設定頁 ===================== -->
+<section id="viewSettings" class="view" hidden aria-labelledby="setTitle">
+  <header>
+    <h1 id="setTitle">參數設定</h1>
+    <button class="head-btn done" id="closeSettings" type="button">完成</button>
+  </header>
+
+  <section class="card">
+    <label class="field first" for="s_name">案名（照片藍條上的工程名稱）</label>
+    <input type="text" id="s_name" autocomplete="off" enterkeyhint="done">
+    <label class="field" for="s_person">拍攝者</label>
+    <input type="text" id="s_person" autocomplete="off" enterkeyhint="done">
+  </section>
+
+  <section class="card" aria-labelledby="floorSetTitle">
+    <h2 id="floorSetTitle">樓層數（主畫面滾輪的範圍）</h2>
+    <div class="floors">
+      <div>
+        <label class="field first" for="s_above">地上</label>
+        <div class="stepper">
+          <button type="button" class="step" data-step="s_above" data-d="-1" aria-label="地上少一層">−</button>
+          <input type="text" id="s_above" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="3">
+          <button type="button" class="step" data-step="s_above" data-d="1" aria-label="地上多一層">＋</button>
+        </div>
+        <div class="unit">層</div>
+      </div>
+      <div>
+        <label class="field first" for="s_below">地下</label>
+        <div class="stepper">
+          <button type="button" class="step" data-step="s_below" data-d="-1" aria-label="地下少一層">−</button>
+          <input type="text" id="s_below" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2">
+          <button type="button" class="step" data-step="s_below" data-d="1" aria-label="地下多一層">＋</button>
+        </div>
+        <div class="unit">層（沒有地下室填 0）</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="itemSetTitle">
+    <h2 id="itemSetTitle">施工項目（勾起來的才會出現在主畫面）</h2>
+    <div class="add-row">
+      <input type="text" id="s_newItem" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="例如：打石-漏漿剃除" aria-label="新的施工項目">
+      <button type="button" class="btn btn-blue" id="addItem">新增</button>
+    </div>
+    <ul id="itemList"></ul>
+    <p id="itemEmpty">還沒有施工項目，請在上面輸入後按「新增」。</p>
+  </section>
+
+  <section class="card" aria-labelledby="logoTitle">
+    <h2 id="logoTitle">公司標誌（選用，只存在這支手機上）</h2>
+    <div class="logo-row">
+      <div class="logo-box" id="logoBox"><span id="logoEmpty">尚未選擇</span><img id="logoPreview" alt="目前使用的公司標誌" hidden></div>
+      <div class="logo-btns">
+        <label class="btn btn-second" for="logoInput" role="button">選擇公司標誌圖</label>
+        <button class="btn btn-second" id="logoRemove" type="button" disabled>移除標誌</button>
+      </div>
+    </div>
+    <input type="file" id="logoInput" class="visually-hidden" accept="image/*">
+    <p class="hint">從相簿選一張標誌圖（含公司名稱的那塊），之後每張照片都會畫在浮水印左上角。</p>
+  </section>
+
+  <p class="hint">拍攝時間會自動壓上拍照當下的日期，不能手動修改。空白的欄位不會出現在照片上。</p>
+  <div class="saved" id="savedTip"></div>
+  <p id="setStatus" class="status" role="status"></p>
+  <button class="btn btn-blue" id="closeSettings2" type="button">完成，回主畫面</button>
+</section>
 
 <script>
 (function () {
   'use strict';
 
   // ===== 設定 =====
-  var 儲存鍵 = 'gongdi-watermark-v2';        // 工程資料
-  var 舊儲存鍵 = 'gongdi-watermark-v1';      // v001 的資料（第一次開 v002 時帶入工程名稱、施工位置）
-  var 標誌鍵 = 'gongdi-watermark-logo-v2';   // 公司標誌（data URL）
+  var 設定鍵 = 'gongdi-watermark-v4-settings';  // 參數設定頁的資料
+  var 主畫面鍵 = 'gongdi-watermark-v4-main';    // 主畫面目前選的棟別、樓層、查驗項目、查驗結果
+  var 舊儲存鍵 = 'gongdi-watermark-v2';        // v002／v003 的工程資料（第一次開 v004 時帶入）
+  var 更舊儲存鍵 = 'gongdi-watermark-v1';      // v001 的資料
+  var 標誌鍵 = 'gongdi-watermark-logo-v2';     // 公司標誌（data URL，與 v003 共用，所以會自動帶過來）
   var 長邊上限 = 2400;                         // 輸出照片長邊最大像素，避免 iPhone 記憶體不足
   var 標誌長邊 = 300;                          // 標誌圖存起來的長邊像素
   var 每欄最多行 = 2;                          // 每個欄位最多換兩行，超過加「…」
+  var 地上上限 = 200, 地下上限 = 20;
   var 欄位 = [                                 // 浮水印下方白底的五行（拍攝時間另外處理）
     { key: 'place',  label: '施工位置' },
     { key: 'check',  label: '查驗項目' },
@@ -231,21 +467,22 @@
     { key: 'person', label: '拍攝人員' }
   ];
   var 字體 = '-apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+  var 勾勾SVG = 'M5 12.5l4.5 4.5L19 7.5';
 
   var $ = function (id) { return document.getElementById(id); };
-  var 輸入框們 = Array.prototype.slice.call(document.querySelectorAll('[data-key]'));
   var 快速鈕們 = Array.prototype.slice.call(document.querySelectorAll('[data-quick]'));
-  var 狀態 = $('status');
+  var 棟別鈕們 = Array.prototype.slice.call(document.querySelectorAll('[data-bldg]'));
 
-  // 目前這張照片的資料（改工程資料時可以用同一個拍照時間重壓）
+  // 目前這張照片的資料（還沒存好前改資料，會用同一個拍照時間重壓）
   var 原圖畫布 = null;
   var 拍照時間 = null;
   var 輸出檔 = null;
   var 預覽網址 = null;
   var 標誌圖 = null;   // 已載入的標誌 <img>，沒有就是 null
   var 流水號 = 0;      // 每壓一次加一，只採用最後一次的結果
+  var 分享中 = false;  // 分享選單開著的時候，不理會再按「存到相簿」
 
-  // ===== 時間格式：西元 2026.12.09（照公司範例） =====
+  // ===== 時間格式：西元 2026.12.10（照公司範例） =====
   function 補零(n) { return (n < 10 ? '0' : '') + n; }
   function 西元日期(d) {
     return d.getFullYear() + '.' + 補零(d.getMonth() + 1) + '.' + 補零(d.getDate());
@@ -254,8 +491,8 @@
     return d.getFullYear() + 補零(d.getMonth() + 1) + 補零(d.getDate()) + '_' +
       補零(d.getHours()) + 補零(d.getMinutes()) + 補零(d.getSeconds());
   }
+  function 時分秒(d) { return 補零(d.getHours()) + ':' + 補零(d.getMinutes()) + ':' + 補零(d.getSeconds()); }
 
-  // 畫面右上角的時鐘（只是顯示，照片日期以拿到照片的當下為準）
   function 更新時鐘() {
     var d = new Date();
     $('clock').textContent = 西元日期(d) + ' ' + 補零(d.getHours()) + ':' + 補零(d.getMinutes());
@@ -263,50 +500,268 @@
   更新時鐘();
   setInterval(更新時鐘, 1000);
 
-  function 顯示狀態(文字, 是錯誤) {
-    狀態.textContent = 文字 || '';
-    狀態.className = 是錯誤 ? 'err' : '';
-  }
   // 注意：錯誤一律只顯示固定的中文，不接瀏覽器的英文錯誤內容
-
-  // ===== 工程資料：存在手機上 =====
-  function 讀資料() {
-    try {
-      var v2 = localStorage.getItem(儲存鍵);
-      if (v2) return JSON.parse(v2) || {};
-      var v1 = JSON.parse(localStorage.getItem(舊儲存鍵) || 'null');
-      if (v1) return { name: v1.name || '', place: v1.place || '' };
-    } catch (e) { /* 讀不到就當空白 */ }
-    return {};
+  function 顯示狀態(文字, 是錯誤) {
+    $('status').textContent = 文字 || '';
+    $('status').className = 'status' + (是錯誤 ? ' err' : '');
   }
-  function 存資料() {
-    var 資料 = {};
-    輸入框們.forEach(function (el) { 資料[el.dataset.key] = el.value; });
+  function 顯示設定狀態(文字, 是錯誤) {
+    $('setStatus').textContent = 文字 || '';
+    $('setStatus').className = 'status' + (是錯誤 ? ' err' : '');
+  }
+
+  // ===== 資料：參數設定＋主畫面選擇，都存在手機上 =====
+  function 讀JSON(鍵) {
+    try { return JSON.parse(localStorage.getItem(鍵) || 'null'); } catch (e) { return null; }
+  }
+  function 整數(v, 下限, 上限, 預設) {
+    var n = parseInt(v, 10);
+    if (isNaN(n)) return 預設;
+    return Math.max(下限, Math.min(上限, n));
+  }
+
+  var 設定, 主選;
+  (function 帶入或搬家() {
+    設定 = 讀JSON(設定鍵);
+    主選 = 讀JSON(主畫面鍵);
+    if (設定 && typeof 設定 === 'object') {
+      if (!主選 || typeof 主選 !== 'object') 主選 = {};
+      return;
+    }
+    // 第一次開 v004：把 v003（或更舊）的資料搬過來
+    var 舊 = 讀JSON(舊儲存鍵);
+    if (!舊) {
+      var v1 = 讀JSON(更舊儲存鍵);
+      舊 = v1 ? { name: v1.name || '', place: v1.place || '' } : {};
+    }
+    設定 = { name: 舊.name || '', person: 舊.person || '', above: 10, below: 0, items: [] };
+    主選 = { bldg: '', floor: null, item: '', result: '' };
+    var 項目 = String(舊.check || '').trim();
+    if (項目) { 設定.items.push({ text: 項目, on: true }); 主選.item = 項目; }
+    if (['施工中', '合格', '不合格'].indexOf(String(舊.result || '').trim()) >= 0) 主選.result = String(舊.result).trim();
+    // 舊的施工位置像「B棟22樓」「A棟地下2樓」時，拆成棟別和樓層
+    var m = String(舊.place || '').replace(/\s/g, '').match(/^([AaBb])棟(?:(地下|B)?(\d{1,3})(?:樓|F)?)?/);
+    if (m) {
+      主選.bldg = m[1].toUpperCase();
+      if (m[3]) {
+        var n = parseInt(m[3], 10);
+        if (m[2]) { 主選.floor = -n; 設定.below = Math.min(地下上限, Math.max(設定.below, n)); }
+        else if (n > 0) { 主選.floor = n; 設定.above = Math.min(地上上限, Math.max(設定.above, n)); }
+      }
+    }
+    存設定(); 存主選();
+  })();
+
+  // 清理讀進來的資料（避免舊資料格式不對讓畫面壞掉）
+  設定.name = String(設定.name || '');
+  設定.person = String(設定.person || '');
+  設定.above = 整數(設定.above, 0, 地上上限, 10);
+  設定.below = 整數(設定.below, 0, 地下上限, 0);
+  設定.items = (Array.isArray(設定.items) ? 設定.items : []).filter(function (o) {
+    return o && typeof o.text === 'string' && o.text.trim();
+  }).map(function (o) { return { text: o.text.trim(), on: o.on !== false }; });
+  主選 = {
+    bldg: (主選.bldg === 'A' || 主選.bldg === 'B') ? 主選.bldg : '',
+    floor: typeof 主選.floor === 'number' ? 主選.floor : null,
+    item: typeof 主選.item === 'string' ? 主選.item : '',
+    result: ['施工中', '合格', '不合格'].indexOf(主選.result) >= 0 ? 主選.result : ''
+  };
+
+  function 存設定() {
     try {
-      localStorage.setItem(儲存鍵, JSON.stringify(資料));
+      localStorage.setItem(設定鍵, JSON.stringify(設定));
       $('savedTip').textContent = '已自動儲存在這支手機上';
     } catch (e) {
       $('savedTip').textContent = '無法儲存（可能是無痕瀏覽模式）';
     }
-    return 資料;
   }
-  (function 帶入() {
-    var 資料 = 讀資料();
-    輸入框們.forEach(function (el) { el.value = 資料[el.dataset.key] || ''; });
-  })();
+  function 存主選() {
+    try { localStorage.setItem(主畫面鍵, JSON.stringify(主選)); } catch (e) { /* 無痕模式：這次用完就算了 */ }
+  }
 
-  // 快速鈕的按下狀態跟著查驗結果欄位走
+  function 樓層文字(n) { return n < 0 ? '地下' + (-n) + '樓' : n + '樓'; }
+  function 施工位置() {
+    var s = 主選.bldg ? 主選.bldg + '棟' : '';
+    if (typeof 主選.floor === 'number' && 主選.floor !== 0) s += 樓層文字(主選.floor);
+    return s;
+  }
+  // 壓浮水印用的五欄資料
+  function 目前資料() {
+    return {
+      name: 設定.name,
+      place: 施工位置(),
+      check: 主選.item || '',
+      result: 主選.result || '',
+      person: 設定.person
+    };
+  }
+
+  // ===== 滾輪：CSS 捲動定位＋停下來時算出正中間那一格 =====
+  function 建滾輪(根, 改變時) {
+    var 列表 = 根.querySelector('.wheel-list');
+    var 空白提示 = 根.querySelector('.wheel-empty');
+    var 項們 = [];      // { value, el }
+    var 索引 = 0;
+    var 停下計時 = null, 畫框 = 0;
+
+    function 格高() { return (項們[0] && 項們[0].el.offsetHeight) || 50; }
+    function 立體() {   // 越遠越淡、越往後倒，像 iPhone 的滾輪
+      畫框 = 0;
+      var 位置 = 列表.scrollTop / 格高();
+      for (var i = 0; i < 項們.length; i++) {
+        var d = i - 位置, 絕 = Math.abs(d);
+        var st = 項們[i].el.style;
+        if (絕 > 3.5) { if (st.opacity !== '0.2') { st.opacity = '0.2'; st.transform = ''; } continue; }
+        st.opacity = String(Math.max(0.2, 1 - 絕 * 0.3));
+        st.transform = 'rotateX(' + (-d * 18).toFixed(1) + 'deg) scale(' + Math.max(0.8, 1 - 絕 * 0.07).toFixed(3) + ')';
+      }
+    }
+    function 標選() {
+      項們.forEach(function (o, i) {
+        o.el.classList.toggle('sel', i === 索引);
+        o.el.setAttribute('aria-selected', String(i === 索引));
+      });
+    }
+    function 停下() {
+      if (!項們.length) return;
+      var i = Math.max(0, Math.min(項們.length - 1, Math.round(列表.scrollTop / 格高())));
+      if (i !== 索引) { 索引 = i; 標選(); 改變時(項們[i].value); }
+    }
+    function 捲到(i, 平滑) {
+      列表.scrollTo({ top: i * 格高(), behavior: 平滑 ? 'smooth' : 'auto' });
+    }
+    列表.addEventListener('scroll', function () {
+      if (!畫框) 畫框 = requestAnimationFrame(立體);
+      clearTimeout(停下計時);
+      停下計時 = setTimeout(停下, 110);
+    }, { passive: true });
+    列表.addEventListener('keydown', function (e) {
+      if (!項們.length) return;
+      var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      捲到(Math.max(0, Math.min(項們.length - 1, 索引 + d)), true);
+    });
+
+    return {
+      // 選項們：[{ value, text, unit }]；回傳實際選到的值（原本的值不在清單裡時改選最接近的）
+      設定選項: function (選項們, 目前值, 找最近) {
+        while (列表.firstChild) 列表.removeChild(列表.firstChild);
+        項們 = [];
+        選項們.forEach(function (o, i) {
+          var li = document.createElement('li');
+          li.className = 'wheel-item';
+          li.setAttribute('role', 'option');
+          var t = document.createElement('span');
+          t.className = 't';
+          t.textContent = o.text;
+          li.appendChild(t);
+          if (o.unit) {
+            var u = document.createElement('span');
+            u.className = 'u';
+            u.textContent = o.unit;
+            li.appendChild(u);
+          }
+          li.title = o.text;
+          li.addEventListener('click', function () { 捲到(i, true); });
+          列表.appendChild(li);
+          項們.push({ value: o.value, el: li });
+        });
+        空白提示.hidden = 項們.length > 0;
+        列表.hidden = 項們.length === 0;
+        根.querySelector('.wheel-band').hidden = 項們.length === 0;
+        if (!項們.length) { 索引 = -1; return null; }
+        var i = -1;
+        for (var k = 0; k < 項們.length; k++) { if (項們[k].value === 目前值) { i = k; break; } }
+        if (i < 0) i = 找最近 ? 找最近(項們.map(function (o) { return o.value; })) : 0;
+        索引 = i;
+        標選();
+        捲到(i, false);
+        立體();
+        return 項們[i].value;
+      }
+    };
+  }
+
+  var 樓層滾輪 = 建滾輪($('floorWheel'), function (v) {
+    主選.floor = v; 存主選(); 更新施工位置(); 排程重壓(250);
+  });
+  var 項目滾輪 = 建滾輪($('itemWheel'), function (v) {
+    主選.item = v; 存主選(); 排程重壓(250);
+  });
+
+  function 樓層選項() {
+    var 選項 = [];
+    for (var b = 設定.below; b >= 1; b--) 選項.push({ value: -b, text: 'B' + b, unit: '地下' });
+    for (var a = 1; a <= 設定.above; a++) 選項.push({ value: a, text: String(a), unit: '樓' });
+    return 選項;
+  }
+  // 原本選的樓層不在新範圍時，改選最接近的那一層
+  function 最近樓層(值們) {
+    var 目標 = typeof 主選.floor === 'number' ? 主選.floor : 1;
+    var 最佳 = 0;
+    值們.forEach(function (v, i) { if (Math.abs(v - 目標) < Math.abs(值們[最佳] - 目標)) 最佳 = i; });
+    return 最佳;
+  }
+
+  // 主畫面依目前設定重新整理（開啟時、從設定頁回來時）
+  function 重建主畫面() {
+    var 舊位置 = 施工位置(), 舊項目 = 主選.item;
+    主選.floor = 樓層滾輪.設定選項(樓層選項(), 主選.floor, 最近樓層);
+    var 勾的 = 設定.items.filter(function (o) { return o.on; });
+    $('itemEmptyText').textContent = 設定.items.length ? '請到參數設定勾選施工項目' : '還沒有施工項目，請到參數設定新增';
+    主選.item = 項目滾輪.設定選項(勾的.map(function (o) { return { value: o.text, text: o.text }; }), 主選.item) || '';
+    存主選();
+    更新施工位置();
+    更新棟別();
+    更新快速鈕();
+    更新摘要();
+    return 舊位置 !== 施工位置() || 舊項目 !== 主選.item;
+  }
+
+  function 更新施工位置() {
+    var s = 施工位置();
+    $('placeText').textContent = s || '（未選）';
+  }
+  function 更新摘要() {
+    $('sumName').textContent = 設定.name ? 設定.name : '尚未設定案名（點這裡設定）';
+    $('sumPerson').textContent = '拍攝者：' + (設定.person || '未設定');
+    $('summary').classList.toggle('empty', !設定.name);
+  }
+
+  // ===== 棟別：一次只能勾一棟 =====
+  function 更新棟別() {
+    棟別鈕們.forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.bldg === 主選.bldg)); });
+  }
+  棟別鈕們.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (主選.bldg === b.dataset.bldg) return;
+      主選.bldg = b.dataset.bldg;
+      存主選(); 更新棟別(); 更新施工位置(); 排程重壓(0);
+    });
+  });
+
+  // ===== 查驗結果三顆鈕 =====
   function 更新快速鈕() {
-    var v = $('f_result').value.trim();
-    快速鈕們.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.quick === v)); });
+    快速鈕們.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.quick === 主選.result)); });
   }
-  更新快速鈕();
+  快速鈕們.forEach(function (b) {
+    b.addEventListener('click', function () {
+      主選.result = b.dataset.quick;
+      存主選(); 更新快速鈕(); 排程重壓(0);
+    });
+  });
 
-  // 還沒存好的那張照片，改資料就用原本的拍照時間重壓一次（存好後原圖就釋放，改資料只影響下一張）
+  // ===== 還沒存好的那張照片：改資料就用原本的拍照時間重壓 =====
   var 重壓計時 = null;
   function 重壓() {
     return 產生成品().then(function (採用) {
-      if (採用) 更新縮圖();
+      if (!採用) return;
+      // 修正(a)：重壓的結果被採用＝這張還沒存（存好時原圖就釋放了，不會重壓），一律給大按鈕
+      更新縮圖();
+      縮圖說明('還沒存');
+      顯示存檔鈕(true);
+      顯示狀態('資料已更新，請按下面的「存到相簿」');
     }).catch(function () {
       顯示狀態('重新壓浮水印失敗，請再拍一次', true);
     });
@@ -316,23 +771,6 @@
     clearTimeout(重壓計時);
     重壓計時 = setTimeout(重壓, 延遲);
   }
-
-  輸入框們.forEach(function (el) {
-    el.addEventListener('input', function () {
-      存資料();
-      if (el.id === 'f_result') 更新快速鈕();
-      排程重壓(400);
-    });
-  });
-
-  快速鈕們.forEach(function (b) {
-    b.addEventListener('click', function () {
-      $('f_result').value = b.dataset.quick;
-      存資料();
-      更新快速鈕();
-      排程重壓(0);
-    });
-  });
 
   // ===== 讀照片：優先用 <img>（iOS 13.4 起會依照片方向自動轉正） =====
   function 用Img讀(src) {
@@ -347,7 +785,6 @@
   }
   function 讀成圖片(file) {
     return 用Img讀(file).catch(function (err) {
-      // <img> 讀不了時才退回 createImageBitmap
       if (window.createImageBitmap) return createImageBitmap(file, { imageOrientation: 'from-image' });
       throw err;
     });
@@ -363,7 +800,7 @@
     var ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(圖, 0, 0, c.width, c.height);
-    if (圖.close) 圖.close();   // 釋放記憶體
+    if (圖.close) 圖.close();
     return c;
   }
 
@@ -383,7 +820,6 @@
       }
     }
     if (目前 === null) {
-      // 還有剩字：最後一行截短加「…」
       var 末 = Array.from(行們[行們.length - 1]);
       while (末.length && ctx.measureText(末.join('') + '…').width > 最大寬) 末.pop();
       行們[行們.length - 1] = 末.join('') + '…';
@@ -393,17 +829,17 @@
     return 行們;
   }
 
-  // ===== 壓浮水印（樣式照公司範例：標誌格＋藍色工程名稱條＋半透明白底五行） =====
+  // ===== 壓浮水印（樣式與 v003 相同） =====
   function 排版(ctx, W, H, 資料, 時間, 縮放) {
-    var 基準 = Math.min(W, H);                  // 以短邊決定字級，直拍橫拍都一樣大
+    var 基準 = Math.min(W, H);
     var s = 基準 * 縮放;
     var L = {};
     L.邊距 = Math.round(基準 * 0.025);
-    L.字 = Math.round(s * 0.029);               // 五行資料字級
+    L.字 = Math.round(s * 0.029);
     L.行高 = Math.round(L.字 * 1.5);
     L.左右內距 = Math.round(s * 0.024);
     L.上下內距 = Math.round(s * 0.014);
-    L.頂高 = Math.round(s * 0.108);             // 上排（標誌格、藍條）高度
+    L.頂高 = Math.round(s * 0.108);
     L.標題字 = Math.round(s * 0.033);
     L.標題行高 = Math.round(L.標題字 * 1.3);
     L.有標誌 = !!標誌圖;
@@ -411,9 +847,8 @@
     L.圓角 = Math.round(s * 0.008);
 
     var 框最大寬 = Math.min(W - L.邊距 * 2, Math.round(W * (W > H ? 0.6 : 0.86)));
-    var 框寬 = Math.min(框最大寬, Math.round(基準 * 0.47 * 縮放)); // 平常約照片寬一半
+    var 框寬 = Math.min(框最大寬, Math.round(基準 * 0.47 * 縮放));
 
-    // 下方五行：標題四個字拉開對齊
     ctx.font = '500 ' + L.字 + 'px ' + 字體;
     L.標題寬 = Math.round(L.字 * 4.5);
     L.冒號寬 = Math.ceil(ctx.measureText('：').width);
@@ -422,9 +857,8 @@
       var v = (資料[f.key] || '').trim();
       if (v) 原始行.push({ label: f.label, value: v });
     });
-    原始行.push({ label: '拍攝時間', value: 西元日期(時間) });  // 拍攝時間永遠顯示
+    原始行.push({ label: '拍攝時間', value: 西元日期(時間) });
 
-    // 內容較寬時框可以放寬到上限，再不夠才換行
     var 最寬值 = 0;
     原始行.forEach(function (r) { 最寬值 = Math.max(最寬值, ctx.measureText(r.value).width); });
     var 需要寬 = Math.ceil(L.左右內距 * 2 + L.標題寬 + L.冒號寬 + 最寬值);
@@ -434,13 +868,11 @@
     框寬 = Math.min(框最大寬, Math.max(框寬, 需要寬, 名稱需要寬));
     L.框寬 = 框寬;
 
-    // 上排：工程名稱（最多兩行）
     L.藍條x偏移 = L.標誌格寬;
     L.藍條寬 = 框寬 - L.標誌格寬;
     L.名稱行 = 名稱 ? 換行(ctx, 名稱, L.藍條寬 - L.左右內距 * 2, 每欄最多行) : [];
     L.頂高 = Math.max(L.頂高, L.名稱行.length * L.標題行高 + L.上下內距 * 2);
 
-    // 下方：每欄最多兩行，第二行對齊在值的位置
     ctx.font = '500 ' + L.字 + 'px ' + 字體;
     var 值寬 = 框寬 - L.左右內距 * 2 - L.標題寬 - L.冒號寬;
     L.資料行 = 原始行.map(function (r) {
@@ -463,7 +895,6 @@
     ctx.closePath();
   }
 
-  // 標題四個字平均拉開到固定寬度
   function 畫拉開字(ctx, 文字, x, y, 總寬) {
     var 字們 = Array.from(文字);
     if (字們.length < 2) { ctx.fillText(文字, x, y); return; }
@@ -480,7 +911,6 @@
     var ctx = c.getContext('2d');
     ctx.drawImage(原圖, 0, 0);
 
-    // 框太高放不下時整體縮小，確保不超出照片上緣
     var 縮放 = 1, L;
     for (var 次 = 0; 次 < 4; 次++) {
       L = 排版(ctx, W, H, 資料, 時間, 縮放);
@@ -495,7 +925,6 @@
     圓角矩形(ctx, x, y, L.框寬, L.框高, L.圓角);
     ctx.clip();
 
-    // 上排左：白底標誌格
     if (L.有標誌) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x, y, L.標誌格寬, L.頂高);
@@ -507,7 +936,6 @@
       ctx.drawImage(標誌圖, x + (L.標誌格寬 - lw) / 2, y + (L.頂高 - lh) / 2, lw, lh);
     }
 
-    // 上排右：藍色漸層條
     var bx = x + L.藍條x偏移;
     var 漸層 = ctx.createLinearGradient(bx, 0, bx + L.藍條寬, 0);
     漸層.addColorStop(0, 'rgba(47, 107, 216, 0.96)');
@@ -515,12 +943,10 @@
     ctx.fillStyle = 漸層;
     ctx.fillRect(bx, y, L.藍條寬, L.頂高);
 
-    // 下方：半透明白底
     ctx.fillStyle = 'rgba(255, 255, 255, 0.80)';
     ctx.fillRect(x, y + L.頂高, L.框寬, L.資料高);
     ctx.restore();
 
-    // 工程名稱：白色粗字，置中
     ctx.textBaseline = 'middle';
     if (L.名稱行.length) {
       ctx.save();
@@ -535,7 +961,6 @@
       ctx.restore();
     }
 
-    // 五行資料：深色字
     ctx.font = '500 ' + L.字 + 'px ' + 字體;
     ctx.fillStyle = '#1b2230';
     ctx.textAlign = 'left';
@@ -563,12 +988,12 @@
     var 時間 = 拍照時間;
     var 成品;
     try {
-      成品 = 壓浮水印(原圖畫布, 時間, 存資料());
+      成品 = 壓浮水印(原圖畫布, 時間, 目前資料());
     } catch (e) {
       return Promise.reject(e);
     }
     return 畫布轉檔(成品).then(function (blob) {
-      成品.width = 成品.height = 0;   // 釋放記憶體
+      成品.width = 成品.height = 0;
       if (本次 !== 流水號) return false;
       輸出檔 = new File([blob], '工地_' + 檔名時間(時間) + '.jpg', { type: 'image/jpeg' });
       if (預覽網址) URL.revokeObjectURL(預覽網址);
@@ -594,9 +1019,8 @@
   function 顯示存檔鈕(顯示) {
     $('saveBtn').classList.toggle('show', !!顯示);
   }
-  function 時分秒(d) { return 補零(d.getHours()) + ':' + 補零(d.getMinutes()) + ':' + 補零(d.getSeconds()); }
 
-  // ===== 公司標誌：使用者自己選圖，縮到長邊 300 存在手機上 =====
+  // ===== 公司標誌（在參數設定頁） =====
   function 顯示標誌預覽(dataUrl) {
     var img = $('logoPreview');
     if (dataUrl) {
@@ -631,18 +1055,18 @@
     var file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    顯示狀態('處理標誌圖中…');
+    顯示設定狀態('處理標誌圖中…');
     讀成圖片(file).then(function (圖) {
       var c = 縮圖到畫布(圖, 標誌長邊);
       var dataUrl = c.toDataURL('image/png');
       c.width = c.height = 0;
-      localStorage.setItem(標誌鍵, dataUrl);   // 存不進手機（無痕模式或空間不足）時交給下面顯示固定訊息
+      localStorage.setItem(標誌鍵, dataUrl);
       return 載入標誌(dataUrl);
     }).then(function () {
-      顯示狀態('已設定公司標誌');
+      顯示設定狀態('已設定公司標誌');
       return 重壓();
     }).catch(function () {
-      顯示狀態('標誌設定失敗，請換一張圖（或手機空間不足、無痕模式）', true);
+      顯示設定狀態('標誌設定失敗，請換一張圖（或手機空間不足、無痕模式）', true);
     });
   });
 
@@ -650,20 +1074,175 @@
     try { localStorage.removeItem(標誌鍵); } catch (e) { /* 無痕模式 */ }
     標誌圖 = null;
     顯示標誌預覽(null);
-    顯示狀態('已移除公司標誌');
+    顯示設定狀態('已移除公司標誌');
     重壓();
   });
 
+  // ===== 參數設定頁 =====
+  function 填設定頁() {
+    $('s_name').value = 設定.name;
+    $('s_person').value = 設定.person;
+    $('s_above').value = String(設定.above);
+    $('s_below').value = String(設定.below);
+    畫項目清單();
+  }
+  $('s_name').addEventListener('input', function () { 設定.name = this.value; 存設定(); 排程重壓(400); });
+  $('s_person').addEventListener('input', function () { 設定.person = this.value; 存設定(); 排程重壓(400); });
+
+  function 設樓層數(id, 值) {
+    if (id === 's_above') 設定.above = 整數(值, 0, 地上上限, 設定.above);
+    else 設定.below = 整數(值, 0, 地下上限, 設定.below);
+    存設定();
+  }
+  ['s_above', 's_below'].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener('input', function () {
+      el.value = el.value.replace(/[^0-9]/g, '');
+      if (el.value !== '') 設樓層數(id, el.value);
+    });
+    el.addEventListener('blur', function () {   // 離開時把超出範圍或空白的值改回實際存的數字
+      el.value = String(id === 's_above' ? 設定.above : 設定.below);
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (b) {
+    b.addEventListener('click', function () {
+      var id = b.dataset.step;
+      var 現值 = id === 's_above' ? 設定.above : 設定.below;
+      設樓層數(id, 現值 + parseInt(b.dataset.d, 10));
+      $(id).value = String(id === 's_above' ? 設定.above : 設定.below);
+    });
+  });
+
+  function 做勾勾() {
+    var 外 = document.createElement('span');
+    外.className = 'box';
+    外.setAttribute('aria-hidden', 'true');
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '3.2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 勾勾SVG);
+    svg.appendChild(p);
+    外.appendChild(svg);
+    return 外;
+  }
+  function 做垃圾桶() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6');
+    svg.appendChild(p);
+    return svg;
+  }
+
+  function 畫項目清單() {
+    var ul = $('itemList');
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    設定.items.forEach(function (o, i) {
+      var li = document.createElement('li');
+      li.className = 'item-row' + (o.on ? ' on' : '');
+      var 勾 = document.createElement('button');
+      勾.type = 'button';
+      勾.className = 'item-check';
+      勾.setAttribute('role', 'checkbox');
+      勾.setAttribute('aria-checked', String(o.on));
+      勾.appendChild(做勾勾());
+      var t = document.createElement('span');
+      t.className = 't';
+      t.textContent = o.text;
+      勾.appendChild(t);
+      勾.addEventListener('click', function () {
+        o.on = !o.on;
+        li.classList.toggle('on', o.on);
+        勾.setAttribute('aria-checked', String(o.on));
+        存設定();
+      });
+      var 刪 = document.createElement('button');
+      刪.type = 'button';
+      刪.className = 'item-del';
+      刪.setAttribute('aria-label', '刪除「' + o.text + '」');
+      刪.appendChild(做垃圾桶());
+      刪.addEventListener('click', function () {
+        if (!window.confirm('確定刪除「' + o.text + '」？')) return;
+        設定.items.splice(i, 1);
+        存設定();
+        畫項目清單();
+        顯示設定狀態('已刪除「' + o.text + '」');
+      });
+      li.appendChild(勾);
+      li.appendChild(刪);
+      ul.appendChild(li);
+    });
+    $('itemEmpty').hidden = 設定.items.length > 0;
+  }
+
+  function 新增項目() {
+    var el = $('s_newItem');
+    var v = el.value.replace(/\s+/g, ' ').trim();
+    if (!v) { 顯示設定狀態('請先輸入施工項目名稱', true); el.focus(); return; }
+    for (var i = 0; i < 設定.items.length; i++) {
+      if (設定.items[i].text === v) {
+        設定.items[i].on = true;   // 已經有：直接幫忙勾起來
+        存設定(); 畫項目清單();
+        顯示設定狀態('「' + v + '」已經在清單裡，已幫你勾選');
+        el.value = '';
+        return;
+      }
+    }
+    設定.items.push({ text: v, on: true });
+    存設定();
+    畫項目清單();
+    el.value = '';
+    顯示設定狀態('已新增「' + v + '」');
+  }
+  $('addItem').addEventListener('click', 新增項目);
+  $('s_newItem').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); 新增項目(); }
+  });
+
+  // ===== 切換畫面 =====
+  function 開設定() {
+    填設定頁();
+    顯示設定狀態('');
+    $('viewMain').hidden = true;
+    $('viewSettings').hidden = false;
+    window.scrollTo(0, 0);
+  }
+  function 回主畫面() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    $('viewSettings').hidden = true;
+    $('viewMain').hidden = false;
+    window.scrollTo(0, 0);
+    重建主畫面();
+    排程重壓(0);   // 設定改過（案名、拍攝者、標誌、樓層範圍、勾選項目）時，還沒存的那張跟著更新
+  }
+  $('openSettings').addEventListener('click', 開設定);
+  $('summary').addEventListener('click', 開設定);
+  $('goSettings2').addEventListener('click', 開設定);
+  $('closeSettings').addEventListener('click', 回主畫面);
+  $('closeSettings2').addEventListener('click', 回主畫面);
+
   // ===== 拍照：拿到照片 → 壓浮水印 → 立刻自動跳出分享選單 =====
-  // iPhone 規定分享選單要在「使用者剛操作過」的短時間內叫出來，所以這段要越快越好：
-  // 不等縮圖、不捲動畫面，壓好就直接呼叫分享。日期取「拿到照片的當下」。
   $('camInput').addEventListener('change', function (e) {
     var file = e.target.files && e.target.files[0];
-    e.target.value = '';   // 讓同一張也能再觸發
+    e.target.value = '';
     if (!file) return;
     var 現在 = new Date();
     clearTimeout(重壓計時);
     顯示存檔鈕(false);
+    縮圖說明('處理中…');   // 修正(a)：先清掉上一張的「已存好」
     $('camBtn').classList.add('busy');
     顯示狀態('壓浮水印中…');
     讀成圖片(file).then(function (圖) {
@@ -674,6 +1253,7 @@
     }).then(function (採用) {
       $('camBtn').classList.remove('busy');
       if (採用) 存相簿(true);
+      // 沒採用＝這段時間改了資料、已經有一次重壓接手，由重壓負責顯示「還沒存」和大按鈕
     }).catch(function () {
       $('camBtn').classList.remove('busy');
       顯示狀態('照片處理失敗，請再拍一次', true);
@@ -686,9 +1266,9 @@
     catch (e) { return false; }
   }
 
-  // 是自動＝拍完自動呼叫；否則是使用者按了「存到相簿」
   function 存相簿(是自動) {
     if (!輸出檔) return;
+    if (分享中) return;          // 修正(b)：分享選單還開著，不重複叫
     var 檔 = 輸出檔;
     if (!可分享(檔)) {
       if (是自動) {
@@ -701,21 +1281,23 @@
       }
       return;
     }
+    分享中 = true;
     var 分享;
     try { 分享 = navigator.share({ files: [檔] }); } catch (err) { 分享 = Promise.reject(err); }
-    // 分享選單叫出來之後才更新縮圖，不拖慢跳出的時間
     更新縮圖();
     縮圖說明('儲存中…');
     分享.then(function () {
-      if (檔 !== 輸出檔) return;   // 這段時間已經換成別張
+      分享中 = false;
+      if (檔 !== 輸出檔) return;   // 這段時間已經換成別張（重壓會負責顯示大按鈕）
       顯示存檔鈕(false);
       if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; 原圖畫布 = null; }  // 已存好：改資料只影響下一張
       縮圖說明('已存好 ' + 時分秒(拍照時間), true);
       顯示狀態('已存好，可以拍下一張');
     }, function (err) {
+      分享中 = false;
       if (檔 !== 輸出檔) return;
       顯示存檔鈕(true);
-      if (err && err.name === 'AbortError') {   // 使用者自己取消：不顯示錯誤
+      if (err && err.name === 'AbortError') {
         縮圖說明('這張沒有存');
         顯示狀態('');
         return;
@@ -731,7 +1313,6 @@
 
   $('saveBtn').addEventListener('click', function () { 存相簿(false); });
 
-  // 只有完全不支援分享檔案時才走這裡
   function 下載() {
     var a = document.createElement('a');
     a.href = 預覽網址;
@@ -741,6 +1322,9 @@
     a.remove();
     顯示狀態('已改用下載；如果沒有存到，請長按縮圖選「加入照片」');
   }
+
+  // ===== 開啟 =====
+  重建主畫面();
 })();
 </script>
 </body>
