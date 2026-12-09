@@ -10,8 +10,10 @@
 <meta name="theme-color" content="#14181f">
 <title>工地水印相機</title>
 <!--
-  工地水印相機 v002（115/12/10）
+  工地水印相機 v003（115/12/10）
   自用版：拍照後在左下角壓上「標誌格＋藍色工程名稱條＋五行查驗資料」，存回手機相簿。
+  v003：拍完壓好浮水印就自動跳出分享選單（按「儲存影像」即完成），不再有預覽確認；
+        自動跳出被 iPhone 擋下時，才顯示一顆大的「存到相簿」按鈕當退路。
   公司標誌由使用者自己從相簿選圖，只存在這支手機上；網頁本身不含任何標誌。
   單一檔案、不連外網、不定位、不上傳。
 -->
@@ -108,6 +110,7 @@
   }
   .logo-box.has { border-style: solid; }
   .logo-box img { max-width: 92%; max-height: 92%; display: block; }
+  .logo-box img[hidden] { display: none; }   /* 沒選標誌時不要顯示破圖 */
   .logo-btns { flex: 1; display: grid; gap: 8px; }
   .logo-btns .btn { min-height: 52px; font-size: 17px; border-radius: 12px; }
 
@@ -128,14 +131,24 @@
   .row { display: grid; gap: 12px; }
   .camera-icon { width: 30px; height: 30px; }
 
-  #resultCard { display: none; }
-  #resultCard.show { display: block; animation: rise .35s cubic-bezier(.16,1,.3,1); }
-  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-  #preview {
-    display: block; width: 100%; height: auto;
-    border-radius: 12px; background: #000;
-    -webkit-touch-callout: default;  /* 允許長按儲存 */
+  .btn-primary.busy { opacity: .7; }
+
+  /* 退路：自動跳出被擋時才出現的大按鈕 */
+  #saveBtn { display: none; margin-top: 12px; background: var(--blue); color: #fff; box-shadow: 0 6px 18px rgba(47,107,216,.35); }
+  #saveBtn.show { display: flex; animation: rise .3s cubic-bezier(.16,1,.3,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* 剛拍的那張：小縮圖，不擋下一次拍照 */
+  #lastShot { display: none; align-items: center; gap: 12px; margin-top: 12px; }
+  #lastShot.show { display: flex; }
+  #thumb {
+    width: 84px; height: 84px; flex: 0 0 84px;
+    object-fit: cover; border-radius: 10px; background: #000;
+    border: 2px solid var(--line);
+    -webkit-touch-callout: default;  /* 允許長按「加入照片」 */
   }
+  #lastText { font-size: 15px; color: var(--muted); line-height: 1.4; }
+  #lastText.ok { color: var(--ok); font-weight: 600; }
   .hint { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
   #status { text-align: center; color: var(--muted); min-height: 24px; margin: 8px 0 0; font-size: 16px; }
   #status.err { color: var(--danger); font-weight: 600; }
@@ -194,16 +207,11 @@
   <input type="file" id="camInput" class="visually-hidden" accept="image/*" capture="environment">
 </div>
 <p id="status" role="status"></p>
-
-<section class="card" id="resultCard" aria-labelledby="resultTitle">
-  <h2 id="resultTitle">已壓好浮水印的照片</h2>
-  <img id="preview" alt="已壓浮水印的照片預覽">
-  <div class="row" style="margin-top:14px">
-    <button class="btn btn-primary" id="saveBtn" type="button">儲存到相簿</button>
-    <label class="btn btn-second" for="camInput" role="button">再拍一張</label>
-  </div>
-  <p class="hint" id="saveHint">按「儲存到相簿」後選「儲存影像」。如果沒有出現，也可以長按上面的照片，選「加入照片」。</p>
-</section>
+<button class="btn" id="saveBtn" type="button">存到相簿</button>
+<div id="lastShot">
+  <img id="thumb" alt="剛拍的照片縮圖">
+  <div id="lastText"></div>
+</div>
 
 <script>
 (function () {
@@ -235,6 +243,7 @@
   var 輸出檔 = null;
   var 預覽網址 = null;
   var 標誌圖 = null;   // 已載入的標誌 <img>，沒有就是 null
+  var 流水號 = 0;      // 每壓一次加一，只採用最後一次的結果
 
   // ===== 時間格式：西元 2026.12.09（照公司範例） =====
   function 補零(n) { return (n < 10 ? '0' : '') + n; }
@@ -258,9 +267,7 @@
     狀態.textContent = 文字 || '';
     狀態.className = 是錯誤 ? 'err' : '';
   }
-  function 錯誤訊息(err, 預設) {
-    return (err && err.message) ? err.message : 預設;
-  }
+  // 注意：錯誤一律只顯示固定的中文，不接瀏覽器的英文錯誤內容
 
   // ===== 工程資料：存在手機上 =====
   function 讀資料() {
@@ -295,16 +302,19 @@
   }
   更新快速鈕();
 
-  // 已經有照片時，改資料就用原本的拍照時間重壓一次
+  // 還沒存好的那張照片，改資料就用原本的拍照時間重壓一次（存好後原圖就釋放，改資料只影響下一張）
   var 重壓計時 = null;
+  function 重壓() {
+    return 產生成品().then(function (採用) {
+      if (採用) 更新縮圖();
+    }).catch(function () {
+      顯示狀態('重新壓浮水印失敗，請再拍一次', true);
+    });
+  }
   function 排程重壓(延遲) {
     if (!原圖畫布) return;
     clearTimeout(重壓計時);
-    重壓計時 = setTimeout(function () {
-      產生成品().catch(function (err) {
-        顯示狀態('重新壓浮水印失敗：' + 錯誤訊息(err, '請再拍一次'), true);
-      });
-    }, 延遲);
+    重壓計時 = setTimeout(重壓, 延遲);
   }
 
   輸入框們.forEach(function (el) {
@@ -546,24 +556,45 @@
     });
   }
 
+  // 壓浮水印並轉成 JPEG 檔。回傳 true＝這次的結果被採用；false＝已經有更新的一次，這次作廢
   function 產生成品() {
-    if (!原圖畫布) return Promise.resolve();
+    if (!原圖畫布) return Promise.resolve(false);
+    var 本次 = ++流水號;
+    var 時間 = 拍照時間;
     var 成品;
     try {
-      成品 = 壓浮水印(原圖畫布, 拍照時間, 存資料());
+      成品 = 壓浮水印(原圖畫布, 時間, 存資料());
     } catch (e) {
       return Promise.reject(e);
     }
     return 畫布轉檔(成品).then(function (blob) {
       成品.width = 成品.height = 0;   // 釋放記憶體
-      var 檔名 = '工地_' + 檔名時間(拍照時間) + '.jpg';
-      輸出檔 = new File([blob], 檔名, { type: 'image/jpeg' });
+      if (本次 !== 流水號) return false;
+      輸出檔 = new File([blob], '工地_' + 檔名時間(時間) + '.jpg', { type: 'image/jpeg' });
       if (預覽網址) URL.revokeObjectURL(預覽網址);
       預覽網址 = URL.createObjectURL(blob);
-      $('preview').src = 預覽網址;
-      $('resultCard').classList.add('show');
+      return true;
+    }, function (err) {
+      成品.width = 成品.height = 0;
+      if (本次 !== 流水號) return false;
+      throw err;
     });
   }
+
+  // ===== 畫面：縮圖、退路按鈕 =====
+  function 更新縮圖() {
+    if (!預覽網址) return;
+    $('thumb').src = 預覽網址;
+    $('lastShot').classList.add('show');
+  }
+  function 縮圖說明(文字, 成功) {
+    $('lastText').textContent = 文字;
+    $('lastText').className = 成功 ? 'ok' : '';
+  }
+  function 顯示存檔鈕(顯示) {
+    $('saveBtn').classList.toggle('show', !!顯示);
+  }
+  function 時分秒(d) { return 補零(d.getHours()) + ':' + 補零(d.getMinutes()) + ':' + 補零(d.getSeconds()); }
 
   // ===== 公司標誌：使用者自己選圖，縮到長邊 300 存在手機上 =====
   function 顯示標誌預覽(dataUrl) {
@@ -605,17 +636,13 @@
       var c = 縮圖到畫布(圖, 標誌長邊);
       var dataUrl = c.toDataURL('image/png');
       c.width = c.height = 0;
-      try {
-        localStorage.setItem(標誌鍵, dataUrl);
-      } catch (err) {
-        throw new Error('標誌圖存不進手機（可能是無痕瀏覽模式或空間不足）');
-      }
+      localStorage.setItem(標誌鍵, dataUrl);   // 存不進手機（無痕模式或空間不足）時交給下面顯示固定訊息
       return 載入標誌(dataUrl);
     }).then(function () {
       顯示狀態('已設定公司標誌');
-      return 產生成品();
-    }).catch(function (err) {
-      顯示狀態('標誌設定失敗：' + 錯誤訊息(err, '請換一張圖'), true);
+      return 重壓();
+    }).catch(function () {
+      顯示狀態('標誌設定失敗，請換一張圖（或手機空間不足、無痕模式）', true);
     });
   });
 
@@ -624,48 +651,86 @@
     標誌圖 = null;
     顯示標誌預覽(null);
     顯示狀態('已移除公司標誌');
-    產生成品().catch(function (err) {
-      顯示狀態('重新壓浮水印失敗：' + 錯誤訊息(err, '請再拍一次'), true);
-    });
+    重壓();
   });
 
-  // ===== 拍照：日期取「拿到照片的當下」 =====
+  // ===== 拍照：拿到照片 → 壓浮水印 → 立刻自動跳出分享選單 =====
+  // iPhone 規定分享選單要在「使用者剛操作過」的短時間內叫出來，所以這段要越快越好：
+  // 不等縮圖、不捲動畫面，壓好就直接呼叫分享。日期取「拿到照片的當下」。
   $('camInput').addEventListener('change', function (e) {
     var file = e.target.files && e.target.files[0];
     e.target.value = '';   // 讓同一張也能再觸發
     if (!file) return;
     var 現在 = new Date();
-    顯示狀態('處理中…');
+    clearTimeout(重壓計時);
+    顯示存檔鈕(false);
+    $('camBtn').classList.add('busy');
+    顯示狀態('壓浮水印中…');
     讀成圖片(file).then(function (圖) {
       if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; }
       原圖畫布 = 縮圖到畫布(圖, 長邊上限);
       拍照時間 = 現在;
       return 產生成品();
-    }).then(function () {
-      顯示狀態('完成，請按「儲存到相簿」');
-      $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }).catch(function (err) {
-      顯示狀態('處理失敗：' + 錯誤訊息(err, '請再拍一次'), true);
+    }).then(function (採用) {
+      $('camBtn').classList.remove('busy');
+      if (採用) 存相簿(true);
+    }).catch(function () {
+      $('camBtn').classList.remove('busy');
+      顯示狀態('照片處理失敗，請再拍一次', true);
     });
   });
 
-  // ===== 存相簿：用分享；失敗請使用者長按照片 =====
-  var 長按提示 = '請長按上面的照片，選「加入照片」';
-  $('saveBtn').addEventListener('click', function () {
+  // ===== 存相簿：用分享選單（選「儲存影像」） =====
+  function 可分享(檔) {
+    try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [檔] })); }
+    catch (e) { return false; }
+  }
+
+  // 是自動＝拍完自動呼叫；否則是使用者按了「存到相簿」
+  function 存相簿(是自動) {
     if (!輸出檔) return;
-    var 可分享 = false;
-    try { 可分享 = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [輸出檔] })); } catch (e) { 可分享 = false; }
-    if (可分享) {
-      navigator.share({ files: [輸出檔] }).then(function () {
-        顯示狀態('已送出，請到相簿確認');
-      }).catch(function (err) {
-        if (err && err.name === 'AbortError') return;   // 使用者自己取消
-        顯示狀態('分享沒有成功，' + 長按提示, true);
-      });
-    } else {
-      下載();
+    var 檔 = 輸出檔;
+    if (!可分享(檔)) {
+      if (是自動) {
+        更新縮圖();
+        縮圖說明('還沒存');
+        顯示存檔鈕(true);
+        顯示狀態('這個環境不能直接存相簿，請按下面的「存到相簿」下載，或長按縮圖選「加入照片」');
+      } else {
+        下載();
+      }
+      return;
     }
-  });
+    var 分享;
+    try { 分享 = navigator.share({ files: [檔] }); } catch (err) { 分享 = Promise.reject(err); }
+    // 分享選單叫出來之後才更新縮圖，不拖慢跳出的時間
+    更新縮圖();
+    縮圖說明('儲存中…');
+    分享.then(function () {
+      if (檔 !== 輸出檔) return;   // 這段時間已經換成別張
+      顯示存檔鈕(false);
+      if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; 原圖畫布 = null; }  // 已存好：改資料只影響下一張
+      縮圖說明('已存好 ' + 時分秒(拍照時間), true);
+      顯示狀態('已存好，可以拍下一張');
+    }, function (err) {
+      if (檔 !== 輸出檔) return;
+      顯示存檔鈕(true);
+      if (err && err.name === 'AbortError') {   // 使用者自己取消：不顯示錯誤
+        縮圖說明('這張沒有存');
+        顯示狀態('');
+        return;
+      }
+      縮圖說明('還沒存');
+      if (是自動) {
+        顯示狀態('照片已壓好，請按下面的「存到相簿」');
+      } else {
+        顯示狀態('沒有存成功，請再按一次，或長按縮圖選「加入照片」', true);
+      }
+    });
+  }
+
+  $('saveBtn').addEventListener('click', function () { 存相簿(false); });
+
   // 只有完全不支援分享檔案時才走這裡
   function 下載() {
     var a = document.createElement('a');
@@ -674,7 +739,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    顯示狀態('這個環境不支援直接存相簿，已改用下載；如果沒有存到，' + 長按提示);
+    顯示狀態('已改用下載；如果沒有存到，請長按縮圖選「加入照片」');
   }
 })();
 </script>
