@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工地水印">
+<meta name="theme-color" content="#14181f">
+<title>工地水印相機</title>
+<!--
+  工地水印相機 v001（115/12/10）
+  自用版：拍照後在左下角壓上「民國年日期、星期、時間」與工程資料，存回手機相簿。
+  單一檔案、不連外網、不定位、不上傳。
+-->
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --text: #111827;
+    --muted: #6b7280;
+    --line: #d1d5db;
+    --accent: #f5b301;      /* 工地黃 */
+    --accent-ink: #1f1a00;
+    --ok: #15803d;
+    --danger: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216;
+      --card: #1a1f27;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --line: #374151;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px);
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: 1px; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 16px; text-align: right; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 17px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=text], textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 19px;            /* 18px 以上，iPhone 點選時不會自動放大 */
+    padding: 14px 14px;
+    min-height: 56px;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s;
+  }
+  textarea { resize: vertical; min-height: 84px; }
+  input[type=text]:focus, textarea:focus { border-color: var(--accent); }
+  .saved { font-size: 14px; color: var(--ok); min-height: 20px; margin-top: 8px; transition: opacity .3s; }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%;
+    min-height: 72px;           /* 戴手套也按得到 */
+    border: none; border-radius: 18px;
+    font: inherit; font-size: 22px; font-weight: 700;
+    cursor: pointer;
+    transition: transform .12s ease, filter .12s ease;
+    user-select: none; -webkit-user-select: none;
+  }
+  .btn:active { transform: scale(.97); filter: brightness(.92); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px rgba(245,179,1,.35); }
+  .btn-second { background: var(--card); color: var(--text); border: 2px solid var(--line); font-size: 19px; min-height: 64px; }
+  .btn[disabled] { opacity: .5; }
+  .row { display: grid; gap: 12px; }
+  .camera-icon { width: 30px; height: 30px; }
+
+  #resultCard { display: none; }
+  #resultCard.show { display: block; animation: rise .35s cubic-bezier(.16,1,.3,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  #preview {
+    display: block; width: 100%; height: auto;
+    border-radius: 12px; background: #000;
+    -webkit-touch-callout: default;  /* 允許長按儲存 */
+  }
+  .hint { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
+  #status { text-align: center; color: var(--muted); min-height: 24px; margin: 8px 0 0; font-size: 16px; }
+  #status.err { color: var(--danger); font-weight: 600; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>工地水印相機</h1>
+  <div id="clock" aria-live="off"></div>
+</header>
+
+<section class="card" aria-labelledby="infoTitle">
+  <h2 id="infoTitle">工程資料（填一次，下次自動帶入）</h2>
+  <label for="f_name">工程名稱</label>
+  <input type="text" id="f_name" data-key="name" autocomplete="off" enterkeyhint="next">
+  <label for="f_place">施工位置</label>
+  <input type="text" id="f_place" data-key="place" autocomplete="off" enterkeyhint="next">
+  <label for="f_item">施工項目</label>
+  <input type="text" id="f_item" data-key="item" autocomplete="off" enterkeyhint="next">
+  <label for="f_note">備註</label>
+  <textarea id="f_note" data-key="note" rows="2"></textarea>
+  <div class="saved" id="savedTip"></div>
+</section>
+
+<div class="row">
+  <label class="btn btn-primary" for="camInput" id="camBtn" role="button">
+    <svg class="camera-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>
+    </svg>
+    拍照
+  </label>
+  <input type="file" id="camInput" class="visually-hidden" accept="image/*" capture="environment">
+</div>
+<p id="status" role="status"></p>
+
+<section class="card" id="resultCard" aria-labelledby="resultTitle">
+  <h2 id="resultTitle">已壓好浮水印的照片</h2>
+  <img id="preview" alt="已壓浮水印的照片預覽">
+  <div class="row" style="margin-top:14px">
+    <button class="btn btn-primary" id="saveBtn" type="button">儲存到相簿</button>
+    <label class="btn btn-second" for="camInput" role="button">再拍一張</label>
+  </div>
+  <p class="hint" id="saveHint">按「儲存到相簿」後選「儲存影像」。如果沒有出現，也可以長按上面的照片，選「加入照片」。</p>
+</section>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===== 設定 =====
+  var 儲存鍵 = 'gongdi-watermark-v1';   // localStorage 的鍵名
+  var 長邊上限 = 2400;                    // 輸出照片長邊最大像素，避免 iPhone 記憶體不足
+  var 星期 = ['日', '一', '二', '三', '四', '五', '六'];
+  var 欄位 = [
+    { key: 'name',  label: '工程名稱' },
+    { key: 'place', label: '施工位置' },
+    { key: 'item',  label: '施工項目' },
+    { key: 'note',  label: '備註' }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var 輸入框們 = Array.prototype.slice.call(document.querySelectorAll('[data-key]'));
+  var 狀態 = $('status');
+
+  // 目前這張照片的資料（改工程資料時可以用同一個拍照時間重壓）
+  var 原圖畫布 = null;
+  var 拍照時間 = null;
+  var 輸出檔 = null;
+  var 預覽網址 = null;
+
+  // ===== 時間格式：民國年 =====
+  function 補零(n) { return (n < 10 ? '0' : '') + n; }
+  function 民國時間字串(d) {
+    var 年 = d.getFullYear() - 1911;
+    return 年 + '/' + 補零(d.getMonth() + 1) + '/' + 補零(d.getDate()) +
+      ' 星期' + 星期[d.getDay()] + ' ' + 補零(d.getHours()) + ':' + 補零(d.getMinutes());
+  }
+  function 檔名時間(d) {
+    return (d.getFullYear() - 1911) + 補零(d.getMonth() + 1) + 補零(d.getDate()) + '_' +
+      補零(d.getHours()) + 補零(d.getMinutes()) + 補零(d.getSeconds());
+  }
+
+  // 畫面右上角的時鐘（只是顯示，照片時間以按下拍照、拿到照片的當下為準）
+  function 更新時鐘() { $('clock').textContent = 民國時間字串(new Date()); }
+  更新時鐘();
+  setInterval(更新時鐘, 1000);
+
+  // ===== 工程資料：存在手機上 =====
+  function 讀資料() {
+    try { return JSON.parse(localStorage.getItem(儲存鍵)) || {}; } catch (e) { return {}; }
+  }
+  function 存資料() {
+    var 資料 = {};
+    輸入框們.forEach(function (el) { 資料[el.dataset.key] = el.value; });
+    try {
+      localStorage.setItem(儲存鍵, JSON.stringify(資料));
+      $('savedTip').textContent = '已自動儲存在這支手機上';
+    } catch (e) {
+      $('savedTip').textContent = '無法儲存（可能是無痕瀏覽模式）';
+    }
+    return 資料;
+  }
+  (function 帶入() {
+    var 資料 = 讀資料();
+    輸入框們.forEach(function (el) { el.value = 資料[el.dataset.key] || ''; });
+  })();
+
+  var 重壓計時 = null;
+  輸入框們.forEach(function (el) {
+    el.addEventListener('input', function () {
+      存資料();
+      // 已經有照片時，改資料就用原本的拍照時間重壓一次
+      if (原圖畫布) {
+        clearTimeout(重壓計時);
+        重壓計時 = setTimeout(產生成品, 400);
+      }
+    });
+  });
+
+  // ===== 讀照片（瀏覽器會依 EXIF 自動轉正）並縮到長邊上限 =====
+  function 讀成圖片(file) {
+    // 新版 Safari／Chrome 都支援 createImageBitmap 依 EXIF 轉正
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () {
+        return 用Img讀(file);
+      });
+    }
+    return 用Img讀(file);
+  }
+  function 用Img讀(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('照片無法讀取')); };
+      img.src = url;
+    });
+  }
+  function 縮圖到畫布(圖) {
+    var w = 圖.width, h = 圖.height;
+    var 比例 = Math.min(1, 長邊上限 / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * 比例);
+    c.height = Math.round(h * 比例);
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(圖, 0, 0, c.width, c.height);
+    if (圖.close) 圖.close();   // 釋放記憶體
+    return c;
+  }
+
+  // ===== 文字自動換行 =====
+  function 換行(ctx, 文字, 最大寬) {
+    var 行們 = [];
+    String(文字).split(/\r?\n/).forEach(function (段) {
+      var 目前 = '';
+      Array.from(段).forEach(function (字) {
+        if (ctx.measureText(目前 + 字).width > 最大寬 && 目前) {
+          行們.push(目前);
+          目前 = 字;
+        } else {
+          目前 += 字;
+        }
+      });
+      if (目前) 行們.push(目前);
+    });
+    return 行們;
+  }
+
+  function 圓角矩形(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ===== 壓浮水印 =====
+  function 壓浮水印(原圖, 時間, 資料) {
+    var W = 原圖.width, H = 原圖.height;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(原圖, 0, 0);
+
+    var 字體 = '-apple-system, BlinkMacSystemFont, "PingFang TC", "Heiti TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    var 基準 = Math.min(W, H);           // 以短邊決定字級，直拍橫拍都一樣大
+    var 大字 = Math.round(基準 * 0.056);
+    var 小字 = Math.round(基準 * 0.038);
+    var 邊距 = Math.round(基準 * 0.03);   // 浮水印離照片邊緣
+    var 內距 = Math.round(基準 * 0.028);
+    var 行距 = 1.35;
+    var 色條 = Math.max(4, Math.round(基準 * 0.008));
+    var 框最大寬 = Math.round(W * (W > H ? 0.6 : 0.86));
+    var 文字最大寬 = 框最大寬 - 內距 * 2 - 色條;
+
+    // 第一行：時間（大字）
+    var 時間字 = 民國時間字串(時間);
+    ctx.font = '700 ' + 大字 + 'px ' + 字體;
+    var 時間行 = 換行(ctx, 時間字, 文字最大寬);
+    var 最寬 = 0;
+    時間行.forEach(function (t) { 最寬 = Math.max(最寬, ctx.measureText(t).width); });
+
+    // 下面幾行：工程資料（空白欄位不顯示）
+    ctx.font = '500 ' + 小字 + 'px ' + 字體;
+    var 資料行 = [];
+    欄位.forEach(function (f) {
+      var v = (資料[f.key] || '').trim();
+      if (!v) return;
+      換行(ctx, f.label + '：' + v, 文字最大寬).forEach(function (t) {
+        資料行.push(t);
+        最寬 = Math.max(最寬, ctx.measureText(t).width);
+      });
+    });
+
+    // 內容高度：最後一行不加行距，上下內距才會一樣
+    var 分隔 = 資料行.length ? Math.round(大字 * 0.6) : 0;
+    var 時間高 = 時間行.length * 大字 + (時間行.length - 1) * 大字 * (行距 - 1);
+    var 資料高 = 資料行.length ? 資料行.length * 小字 + (資料行.length - 1) * 小字 * (行距 - 1) : 0;
+    var 框寬 = Math.ceil(最寬 + 內距 * 2 + 色條);
+    var 框高 = Math.ceil(內距 * 2 + 時間高 + 分隔 + 資料高);
+    var x = 邊距, y = H - 邊距 - 框高;
+    var 圓角 = Math.round(基準 * 0.018);
+
+    // 半透明深色底
+    ctx.save();
+    圓角矩形(ctx, x, y, 框寬, 框高, 圓角);
+    ctx.fillStyle = 'rgba(10, 14, 20, 0.62)';
+    ctx.fill();
+    ctx.clip();
+    // 左側工地黃色條
+    ctx.fillStyle = '#f5b301';
+    ctx.fillRect(x, y, 色條, 框高);
+    ctx.restore();
+
+    ctx.textBaseline = 'top';
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = Math.round(基準 * 0.004);
+    ctx.shadowOffsetY = Math.round(基準 * 0.0015);
+    var 字x = x + 色條 + 內距;
+    var 字y = y + 內距;
+
+    ctx.font = '700 ' + 大字 + 'px ' + 字體;
+    ctx.fillStyle = '#ffffff';
+    時間行.forEach(function (t) { ctx.fillText(t, 字x, 字y); 字y += 大字 * 行距; });
+
+    if (資料行.length) {
+      字y = y + 內距 + 時間高 + 分隔;
+      // 時間和資料之間的細線
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = 'rgba(245,179,1,0.85)';
+      ctx.fillRect(字x, 字y - 分隔 * 0.5, Math.min(最寬, 大字 * 4), Math.max(2, Math.round(基準 * 0.0025)));
+      ctx.restore();
+      ctx.font = '500 ' + 小字 + 'px ' + 字體;
+      ctx.fillStyle = '#f3f4f6';
+      資料行.forEach(function (t) { ctx.fillText(t, 字x, 字y); 字y += 小字 * 行距; });
+    }
+    return c;
+  }
+
+  function 畫布轉檔(c) {
+    return new Promise(function (resolve, reject) {
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('照片輸出失敗')); }, 'image/jpeg', 0.92);
+    });
+  }
+
+  function 產生成品() {
+    if (!原圖畫布) return Promise.resolve();
+    var 成品 = 壓浮水印(原圖畫布, 拍照時間, 存資料());
+    return 畫布轉檔(成品).then(function (blob) {
+      成品.width = 成品.height = 0;   // 釋放記憶體
+      var 檔名 = '工地_' + 檔名時間(拍照時間) + '.jpg';
+      輸出檔 = new File([blob], 檔名, { type: 'image/jpeg' });
+      if (預覽網址) URL.revokeObjectURL(預覽網址);
+      預覽網址 = URL.createObjectURL(blob);
+      $('preview').src = 預覽網址;
+      $('resultCard').classList.add('show');
+    });
+  }
+
+  function 顯示狀態(文字, 是錯誤) {
+    狀態.textContent = 文字 || '';
+    狀態.className = 是錯誤 ? 'err' : '';
+  }
+
+  // ===== 拍照：時間取「拿到照片的當下」 =====
+  $('camInput').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';   // 讓同一張也能再觸發
+    if (!file) return;
+    var 現在 = new Date();
+    顯示狀態('處理中…');
+    讀成圖片(file).then(function (圖) {
+      if (原圖畫布) { 原圖畫布.width = 原圖畫布.height = 0; }
+      原圖畫布 = 縮圖到畫布(圖);
+      拍照時間 = 現在;
+      return 產生成品();
+    }).then(function () {
+      顯示狀態('完成，請按「儲存到相簿」');
+      $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).catch(function (err) {
+      顯示狀態('處理失敗：' + (err && err.message ? err.message : '請再拍一次'), true);
+    });
+  });
+
+  // ===== 存相簿：優先用分享，不支援就下載 =====
+  $('saveBtn').addEventListener('click', function () {
+    if (!輸出檔) return;
+    var 可分享 = navigator.canShare && navigator.canShare({ files: [輸出檔] });
+    if (可分享) {
+      navigator.share({ files: [輸出檔] }).then(function () {
+        顯示狀態('已送出，請到相簿確認');
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;   // 使用者自己取消
+        下載();
+      });
+    } else {
+      下載();
+    }
+  });
+  function 下載() {
+    var a = document.createElement('a');
+    a.href = 預覽網址;
+    a.download = 輸出檔.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    顯示狀態('這個環境不支援直接存相簿，已改用下載；也可以長按照片選「加入照片」');
+  }
+})();
+</script>
+</body>
+</html>
