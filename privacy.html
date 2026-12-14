@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>隱私權政策｜工地查驗拍照小幫手</title>
+<meta name="description" content="工地查驗拍照小幫手的隱私權政策：本程式不收集、不上傳任何資料，照片與設定只存在你的手機。">
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --text:#111827; --sub:#4b5563; --line:#e5e7eb;
+  --accent:#f4b400; --accent-ink:#1f1a05; --blue:#2f6fd6; --ok:#0f766e;
+  color-scheme: light;
+}
+:root[data-theme="dark"]{
+  --bg:#0e131c; --card:#161d29; --text:#eef1f6; --sub:#a7b0bf; --line:#263043;
+  --accent:#f4b400; --accent-ink:#1f1a05; --blue:#7aa7f0; --ok:#5eead4;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e131c; --card:#161d29; --text:#eef1f6; --sub:#a7b0bf; --line:#263043;
+    --blue:#7aa7f0; --ok:#5eead4; color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:17px/1.75 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  transition:background-color .35s cubic-bezier(.16,1,.3,1),color .35s cubic-bezier(.16,1,.3,1)}
+.wrap{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;letter-spacing:.02em}
+.icon{width:44px;height:44px;border-radius:11px;background:var(--accent);display:grid;place-items:center;box-shadow:0 6px 18px rgba(244,180,0,.28)}
+.icon svg{width:28px;height:28px}
+.theme{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}
+.theme button{border:0;background:transparent;color:var(--sub);font:inherit;font-size:14px;padding:5px 12px;border-radius:999px;cursor:pointer;
+  transition:background-color .25s cubic-bezier(.16,1,.3,1),color .25s}
+.theme button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+.theme button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h1{font-size:32px;line-height:1.3;margin:0 0 6px;letter-spacing:.01em}
+.date{color:var(--sub);font-size:15px;margin:0 0 28px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 22px;margin-bottom:22px;
+  border-left:6px solid var(--ok)}
+.hero strong{display:block;font-size:20px;margin-bottom:4px}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:16px}
+h2{font-size:20px;margin:0 0 10px}
+ul{margin:0;padding-left:1.25em}
+li{margin:4px 0}
+p{margin:0 0 10px}
+p:last-child{margin-bottom:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--sub);font-weight:600;white-space:nowrap}
+a{color:var(--blue)}
+footer{color:var(--sub);font-size:14px;margin-top:28px;text-align:center}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+<script>
+(function(){var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);})();
+</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#1f1a05"><path d="M8.5 4h7l1.4 2.2H20a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.2a2 2 0 0 1 2-2h3.1zM12 8.4a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4zm0 1.8a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z"/></svg></span>
+    工地查驗拍照小幫手
+  </div>
+  <div class="theme" role="group" aria-label="顯示模式">
+    <button type="button" data-t="light">亮色</button>
+    <button type="button" data-t="dark">暗色</button>
+    <button type="button" data-t="system">跟隨系統</button>
+  </div>
+</header>
+
+<h1>隱私權政策</h1>
+<p class="date">生效日期：民國 115 年 12 月 14 日</p>
+
+<div class="hero">
+  <strong>本程式不收集、不上傳任何資料。</strong>
+  你拍的照片、輸入的設定和選的標誌圖，都只存在你自己的 iPhone 上。本程式沒有帳號、沒有廣告、沒有分析追蹤，也不會連上網路傳送資料。
+</div>
+
+<section>
+  <h2>一、適用範圍</h2>
+  <p>本政策說明 iPhone 程式「工地查驗拍照小幫手」（以下稱本程式）如何處理你的資料。本程式由個人開發者開發與維護。</p>
+</section>
+
+<section>
+  <h2>二、本程式會用到的權限與用途</h2>
+  <table>
+    <tr><th>相機</th><td>拍工地照片。照片壓上浮水印後存進你手機的相簿，不會上傳。</td></tr>
+    <tr><th>照片（僅新增）</th><td>把壓好浮水印的照片存進相簿。只新增照片，不讀取相簿裡的其他照片。</td></tr>
+    <tr><th>照片（讀寫）</th><td>只有在你按「刪除剛剛那張錯的」時才會請求，用來刪除本程式剛存的那一張。選「限制取用」即可。</td></tr>
+    <tr><th>從相簿選標誌圖</th><td>你自己選一張標誌圖時，使用系統的照片選擇器，本程式只取得你選的那一張。</td></tr>
+    <tr><th>剪貼簿</th><td>只有在你按「從網頁版匯入」時才讀取，用來匯入你自己從網頁版複製的設定。</td></tr>
+  </table>
+  <p style="margin-top:12px">你可以隨時到 iPhone「設定」→「工地查驗拍照小幫手」關閉以上權限。</p>
+</section>
+
+<section>
+  <h2>三、資料存在哪裡</h2>
+  <ul>
+    <li>拍好的照片：存在你 iPhone 的「照片」相簿，由你自己管理（含 iCloud 照片同步，依你的 iPhone 設定）。</li>
+    <li>案名、拍攝者、樓層數、工種清單、主畫面選項、標誌圖：存在本程式於你手機上的資料夾。</li>
+    <li>最近一張的原始照片（用來「改資料重新壓字」）：存在本程式於你手機上的資料夾，拍下一張時會被取代。</li>
+  </ul>
+  <p style="margin-top:10px">刪除本程式時，以上存在程式資料夾的資料會一併刪除；已存進相簿的照片不受影響。</p>
+</section>
+
+<section>
+  <h2>四、我們不做的事</h2>
+  <ul>
+    <li>不收集姓名、電話、電子郵件、位置或任何個人資料。</li>
+    <li>不上傳照片或設定到任何伺服器。</li>
+    <li>不使用廣告、分析或追蹤工具，不與第三方分享資料。</li>
+    <li>不跨程式或跨網站追蹤你。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>五、從網頁版匯入</h2>
+  <p>本程式可以從網頁版匯入設定。匯入的資料是由網頁版在你手機的瀏覽器裡直接交給本程式（透過網址或剪貼簿），過程中不經過任何伺服器。網頁版同樣只把設定存在你手機的瀏覽器裡。</p>
+</section>
+
+<section>
+  <h2>六、兒童隱私</h2>
+  <p>本程式是工作用工具，不以兒童為對象，也不收集任何人的個人資料。</p>
+</section>
+
+<section>
+  <h2>七、政策變更</h2>
+  <p>如果本政策有修改，會更新本頁並改寫上方的生效日期。若日後新增任何會收集資料的功能，會先更新本頁再推出該功能。</p>
+</section>
+
+<section>
+  <h2>八、聯絡方式</h2>
+  <p>對本政策有任何問題，請來信：<a href="mailto:yyhsu0730.jp@gmail.com">yyhsu0730.jp@gmail.com</a></p>
+</section>
+
+<footer>© 2026 工地查驗拍照小幫手　·　<a href="support.html">支援與常見問題</a></footer>
+</div>
+<script>
+(function(){
+  var root=document.documentElement, btns=document.querySelectorAll(".theme button");
+  function mark(){var t=localStorage.getItem("theme")||"system";btns.forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.t===t));});}
+  btns.forEach(function(b){b.addEventListener("click",function(){
+    var t=b.dataset.t;
+    if(t==="system"){localStorage.removeItem("theme");root.removeAttribute("data-theme");}
+    else{localStorage.setItem("theme",t);root.setAttribute("data-theme",t);}
+    mark();
+  });});
+  mark();
+})();
+</script>
+</body>
+</html>

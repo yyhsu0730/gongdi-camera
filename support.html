@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>支援｜工地查驗拍照小幫手</title>
+<meta name="description" content="工地查驗拍照小幫手的使用說明、常見問題與聯絡方式。">
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --text:#111827; --sub:#4b5563; --line:#e5e7eb;
+  --accent:#f4b400; --accent-ink:#1f1a05; --blue:#2f6fd6; --ok:#0f766e;
+  color-scheme: light;
+}
+:root[data-theme="dark"]{
+  --bg:#0e131c; --card:#161d29; --text:#eef1f6; --sub:#a7b0bf; --line:#263043;
+  --accent:#f4b400; --accent-ink:#1f1a05; --blue:#7aa7f0; --ok:#5eead4;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e131c; --card:#161d29; --text:#eef1f6; --sub:#a7b0bf; --line:#263043;
+    --blue:#7aa7f0; --ok:#5eead4; color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:17px/1.75 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  transition:background-color .35s cubic-bezier(.16,1,.3,1),color .35s cubic-bezier(.16,1,.3,1)}
+.wrap{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;letter-spacing:.02em}
+.icon{width:44px;height:44px;border-radius:11px;background:var(--accent);display:grid;place-items:center;box-shadow:0 6px 18px rgba(244,180,0,.28)}
+.icon svg{width:28px;height:28px}
+.theme{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}
+.theme button{border:0;background:transparent;color:var(--sub);font:inherit;font-size:14px;padding:5px 12px;border-radius:999px;cursor:pointer;
+  transition:background-color .25s cubic-bezier(.16,1,.3,1),color .25s}
+.theme button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+.theme button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h1{font-size:32px;line-height:1.3;margin:0 0 6px;letter-spacing:.01em}
+.date{color:var(--sub);font-size:15px;margin:0 0 28px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 22px;margin-bottom:22px;
+  border-left:6px solid var(--ok)}
+.hero strong{display:block;font-size:20px;margin-bottom:4px}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:16px}
+h2{font-size:20px;margin:0 0 10px}
+ul{margin:0;padding-left:1.25em}
+li{margin:4px 0}
+p{margin:0 0 10px}
+p:last-child{margin-bottom:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--sub);font-weight:600;white-space:nowrap}
+a{color:var(--blue)}
+footer{color:var(--sub);font-size:14px;margin-top:28px;text-align:center}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+<script>
+(function(){var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);})();
+</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#1f1a05"><path d="M8.5 4h7l1.4 2.2H20a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.2a2 2 0 0 1 2-2h3.1zM12 8.4a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4zm0 1.8a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z"/></svg></span>
+    工地查驗拍照小幫手
+  </div>
+  <div class="theme" role="group" aria-label="顯示模式">
+    <button type="button" data-t="light">亮色</button>
+    <button type="button" data-t="dark">暗色</button>
+    <button type="button" data-t="system">跟隨系統</button>
+  </div>
+</header>
+
+<h1>支援與常見問題</h1>
+<p class="date">更新日期：民國 115 年 12 月 14 日</p>
+
+<div class="hero" style="border-left-color:var(--accent)">
+  <strong>有問題或建議，歡迎來信</strong>
+  電子郵件：<a href="mailto:yyhsu0730.jp@gmail.com">yyhsu0730.jp@gmail.com</a><br>
+  來信請附上 iPhone 型號、iOS 版本，以及發生問題的畫面截圖，會比較快找到原因。
+</div>
+
+<section>
+  <h2>三步驟開始使用</h2>
+  <ul>
+    <li><b>設定：</b>按右上角「參數設定」，填案名、拍攝者、地上／地下樓層數，新增今天現場有的工種和工作內容（例如輸入「模板-垂直度檢查」按新增）。</li>
+    <li><b>選擇：</b>回主畫面用滾輪選棟別、樓層、工種、工作內容，再點查驗結果（施工中／合格／不合格）。</li>
+    <li><b>拍照：</b>按「拍照」，照片自動壓上浮水印並存進相簿，畫面顯示「已存」就可以拍下一張。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>常見問題</h2>
+  <p><b>問：拍完發現樓層選錯了怎麼辦？</b><br>點畫面左下角的縮圖，改好資料後按存檔，程式會用原始照片重新壓字、拍攝時間不變，再問你要不要刪掉錯的那一張。</p>
+  <p><b>問：為什麼手機橫拿時不能拍？</b><br>本程式設計成一律直拍，讓同一個案子的照片方向一致。請把手機直拿；手機平放（拍地面）時不受限制。</p>
+  <p><b>問：顯示「沒有權限」存不進相簿？</b><br>請到 iPhone「設定」→「工地查驗拍照小幫手」→「照片」，選「僅新增照片」或以上。相機也一樣，在同一頁打開「相機」。</p>
+  <p><b>問：刪除錯的那張時說沒有權限？</b><br>刪除照片需要「照片」讀寫權限，選「限制取用」就夠了，不需要完整取用。iPhone 會再跳一次確認，請按「刪除」。</p>
+  <p><b>問：可以放自己公司的標誌嗎？</b><br>可以。在「參數設定」選一張標誌圖，之後每張照片的浮水印左上角都會出現。請使用你有權使用的標誌。</p>
+  <p><b>問：照片會上傳到哪裡？</b><br>不會上傳。照片只存在你手機的相簿，設定只存在你的手機。詳見<a href="privacy.html">隱私權政策</a>。</p>
+  <p><b>問：換手機時設定會跟著過去嗎？</b><br>用 iPhone 的備份還原或「快速開始」換機時，設定會一起搬過去。也可以用網頁版的「轉到 iPhone 程式」重新匯入。</p>
+  <p><b>問：浮水印可以當作正式證明嗎？</b><br>浮水印是方便整理照片的文字，不是防偽或法定認證。正式文件請依業主、監造或主管機關的規定辦理。</p>
+</section>
+
+<section>
+  <h2>系統需求</h2>
+  <ul>
+    <li>iPhone，iOS 17 以上。</li>
+    <li>不需要網路、不需要註冊。</li>
+  </ul>
+</section>
+
+<footer>© 2026 工地查驗拍照小幫手　·　<a href="privacy.html">隱私權政策</a></footer>
+</div>
+<script>
+(function(){
+  var root=document.documentElement, btns=document.querySelectorAll(".theme button");
+  function mark(){var t=localStorage.getItem("theme")||"system";btns.forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.t===t));});}
+  btns.forEach(function(b){b.addEventListener("click",function(){
+    var t=b.dataset.t;
+    if(t==="system"){localStorage.removeItem("theme");root.removeAttribute("data-theme");}
+    else{localStorage.setItem("theme",t);root.setAttribute("data-theme",t);}
+    mark();
+  });});
+  mark();
+})();
+</script>
+</body>
+</html>
