@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#14181f">
 <title>工地水印相機</title>
 <!--
-  工地水印相機 v008（115/12/14）
+  工地水印相機 v009（115/12/14）
   自用版：拍照後在左下角壓上「標誌格＋藍色工程名稱條＋五行查驗資料」，自動跳出分享選單存回相簿。
   v004：
     - 新增「參數設定」頁：案名、地上／地下樓層數、拍攝者、施工項目清單（可新增、刪除、勾選）、公司標誌。
@@ -28,6 +28,8 @@
       回到前景時若照片還沒存好，說明改回「還沒存」並顯示大按鈕。
   v007：工作內容太長不再把整頁撐寬（滾輪內顯示「…」）；按拍照與壓浮水印前滾輪先立即停下判定；
     從參數設定回來時位置或查驗項目被自動改掉會提示；拆「工種-內容」也認「－」「—」「–」。
+  v009：參數設定頁最下面加「轉到 iPhone 程式」：把全部設定（案名、拍攝者、層數、工種與工作內容和勾選、公司標誌、主畫面目前的選項）
+    打包，用 gongdicamera://import?d=… 直接打開 iPhone 程式「工地水印」匯入；同時複製到剪貼簿，打包太大或沒打開時改在程式裡按「從網頁版匯入」。
   v008：樓層滾輪最上方固定多三格 R1F、R2F、R3F（屋突，存成 1001～1003，不會跟地上樓層撞到）；浮水印施工位置寫「A棟R1F」。
   浮水印樣式、拍攝時間、自動分享流程與 v003 相同。
   單一檔案、不連外網、不定位、不上傳、不用外部套件。
@@ -533,6 +535,7 @@
   <div class="saved" id="savedTip"></div>
   <p id="setStatus" class="status" role="status"></p>
   <button class="btn btn-blue" id="closeSettings2" type="button">完成，回主畫面</button>
+  <button class="btn btn-second" id="toApp" type="button" style="margin-top:14px">轉到 iPhone 程式</button>
 </section>
 
 <script>
@@ -1527,6 +1530,63 @@
   $('goSettings3').addEventListener('click', 開設定);
   $('closeSettings').addEventListener('click', 回主畫面);
   $('closeSettings2').addEventListener('click', 回主畫面);
+
+  // ===== v009：把全部設定轉到 iPhone 程式「工地水印」 =====
+  var 網址上限 = 60000;   // 自訂網址太長可能打不開，超過就只用剪貼簿
+  function 轉base64url(文字) {
+    var 位元 = new TextEncoder().encode(文字), s = '';
+    for (var i = 0; i < 位元.length; i += 8192) s += String.fromCharCode.apply(null, 位元.subarray(i, i + 8192));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function 打包(標誌) {
+    return 轉base64url(JSON.stringify({
+      app: 'gongdi-watermark', v: 1,
+      settings: { name: 設定.name, person: 設定.person, above: 設定.above, below: 設定.below, trades: 設定.trades },
+      main: { bldg: 主選.bldg, floor: 主選.floor, trade: 主選.trade, sub: 主選.sub, lastSub: 主選.lastSub, result: 主選.result },
+      logo: 標誌 || ''
+    }));
+  }
+  // 網址版：標誌太大時改成白底 JPEG（程式裡標誌本來就畫在白底格子上）
+  function 小標誌() {
+    if (!標誌圖) return '';
+    var c = document.createElement('canvas');
+    c.width = 圖寬(標誌圖); c.height = 圖高(標誌圖);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(標誌圖, 0, 0);
+    var u = c.toDataURL('image/jpeg', 0.85);
+    c.width = c.height = 0;
+    return u;
+  }
+  $('toApp').addEventListener('click', function () {
+    var 標誌 = null;
+    try { 標誌 = localStorage.getItem(標誌鍵); } catch (e) { /* 無痕模式 */ }
+    if (!標誌 || 標誌.indexOf('data:image/') !== 0) 標誌 = '';
+    var 完整包 = 打包(標誌);
+    var 剪貼內容 = '工地水印設定:' + 完整包;
+    var 網址 = 'gongdicamera://import?d=' + 完整包;
+    if (網址.length > 網址上限 && 標誌) {   // 審查建議：縮小標誌失敗時不開網址，只走剪貼簿（剪貼簿裡是完整標誌）
+      var 小 = 小標誌();
+      網址 = 小 ? 'gongdicamera://import?d=' + 打包(小) : '';
+    }
+    var 可開 = 網址 !== '' && 網址.length <= 網址上限;
+    var 複製 = (navigator.clipboard && navigator.clipboard.writeText)
+      ? navigator.clipboard.writeText(剪貼內容).then(function () { return true; }, function () { return false; })
+      : Promise.resolve(false);
+    if (可開) {
+      顯示設定狀態('正在打開 iPhone 程式「工地水印」…如果沒有打開，請到程式的參數設定按「從網頁版匯入」（資料已複製）');
+      window.location.href = 網址;
+    }
+    複製.then(function (ok) {
+      if (可開) {
+        if (!ok) 顯示設定狀態('正在打開 iPhone 程式「工地水印」…如果沒有打開，請確認手機已安裝「工地水印」');
+      } else if (ok) {
+        顯示設定狀態('設定已複製到剪貼簿，請到 iPhone 程式「工地水印」的參數設定按「從網頁版匯入」');
+      } else {
+        顯示設定狀態('沒辦法複製設定，請再按一次', true);
+      }
+    });
+  });
 
   // v007：撥完滾輪立刻拍照時，先把三個滾輪的選項寫進去，避免浮水印用到舊選項
   function 滾輪立即停下() { 樓層滾輪.立即停下(); 工種滾輪.立即停下(); 細項滾輪.立即停下(); }
